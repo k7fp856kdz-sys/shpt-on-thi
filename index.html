@@ -1344,6 +1344,22 @@ function renderCard(q, optsCfg){
       foot.appendChild(tipToggleBtn);
     }
 
+    if (!picked) {
+      var skipBtn = el('button', 'btn sm danger', '🤷 Không biết đáp án');
+      skipBtn.addEventListener('click', function(){
+        if (optsCfg.onPick) {
+          optsCfg.onPick('__SKIP__');
+          showToast('Đã đưa #' + q.id + ' vào ❌ Ôn câu sai');
+          return;
+        }
+        recordAnswer(q, '__SKIP__');
+        card.replaceWith(renderCard(q, optsCfg));
+        renderProgress(getFiltered());
+        showToast('Đã đưa #' + q.id + ' vào ❌ Ôn câu sai');
+      });
+      foot.appendChild(skipBtn);
+    }
+
     var starBtn = el('button', 'btn sm' + (store.flag[q.id] ? ' primary' : ''), store.flag[q.id] ? '⭐ Đã đánh dấu' : '☆ Đánh dấu');
     starBtn.addEventListener('click', function(){
       if (store.flag[q.id]) delete store.flag[q.id]; else store.flag[q.id] = 1;
