@@ -221,7 +221,8 @@ select:focus, input[type="search"]:focus, textarea:focus {
   cursor: pointer; display: flex; gap: 10px; align-items: flex-start;
   transition: border-color 0.12s, background 0.12s;
 }
-.opt:hover { border-color: var(--primary); }
+.opt:hover:not(:disabled) { border-color: var(--primary); }
+.opt:disabled { cursor: default; }
 .opt .ol {
   font-weight: 700; min-width: 22px; height: 22px; border-radius: 6px;
   background: var(--card); border: 1px solid var(--border);
@@ -886,6 +887,7 @@ function renderCard(q, optsCfg){
   card.appendChild(el('div', 'qstem', (optsCfg.prefix ? optsCfg.prefix + ' ' : '') + q.stem));
 
   // Options
+  var locked = (optsCfg.examMode && optsCfg.reveal) || (!optsCfg.examMode && !!picked);
   var optsBox = el('div', 'opts');
   q.opts.forEach(function(pair){
     var L = pair[0], txt = pair[1];
@@ -896,9 +898,11 @@ function renderCard(q, optsCfg){
       if (isRight(q, L)) btn.classList.add('right');
       else if (picked === L) btn.classList.add('wrong');
     }
+    if (locked) btn.disabled = true;
     btn.appendChild(el('span', 'ol', L));
     btn.appendChild(el('span', null, txt));
     btn.addEventListener('click', function(){
+      if (locked) return;
       if (optsCfg.onPick) { optsCfg.onPick(L); return; }
       recordAnswer(q, L);
       var newCard = renderCard(q, optsCfg);
@@ -1298,7 +1302,7 @@ document.addEventListener('keydown', function(e){
   var q = qs[state.wrongIdx];
   var k = e.key.toUpperCase();
   if (['A','B','C','D','E','F'].indexOf(k) >= 0) {
-    if (q.opts.some(function(o){ return o[0] === k; })) {
+    if (state.wrongPicked === null && q.opts.some(function(o){ return o[0] === k; })) {
       e.preventDefault();
       state.wrongPicked = k;
       recordAnswer(q, k);
