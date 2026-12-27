@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="SHPT Pro">
 <meta name="theme-color" content="#0f766e">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SHPT Pro – Ôn thi Sinh học phân tử · Dr.T</title>
+<title>SHPT Pro – Ôn thi Sinh học phân tử · Dr.Tùng</title>
 <style>
 :root {
   --bg: #f4f6f9;
@@ -323,6 +323,155 @@ select:focus, input[type="search"]:focus, textarea:focus {
 }
 .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
+/* Floating Study Roadmap Widget */
+.study-dock {
+  position: fixed; top: 112px; right: 14px; z-index: 40;
+  width: 266px; max-height: calc(100vh - 128px); overflow-y: auto;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; box-shadow: 0 8px 26px rgba(15, 23, 42, 0.14);
+  font-size: 0.82rem; transition: width 0.2s ease, transform 0.2s ease;
+}
+[data-theme="dark"] .study-dock { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48); }
+.study-dock.collapsed {
+  width: auto; max-width: calc(100vw - 24px); overflow: visible;
+  border-radius: 999px; padding: 5px 6px 5px 10px;
+}
+.sd-pill {
+  display: none; align-items: center; gap: 7px;
+}
+.study-dock.collapsed .sd-pill { display: flex; }
+.study-dock.collapsed .sd-card { display: none; }
+.sd-pill-main {
+  border: 0; background: transparent; color: var(--text); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; padding: 2px 4px;
+  font: inherit; font-weight: 700; white-space: nowrap;
+}
+.sd-pill-meta { font-weight: 600; color: var(--muted); font-size: 0.77rem; }
+.sd-pill-quick {
+  border: 0; background: var(--primary); color: #fff; cursor: pointer;
+  border-radius: 999px; padding: 4px 9px; font-size: 0.75rem; font-weight: 700;
+  white-space: nowrap;
+}
+.sd-pill-quick:hover { background: var(--primary-hover); }
+
+.sd-card { padding: 11px 12px 12px; display: grid; gap: 9px; }
+.sd-head {
+  display: flex; align-items: center; gap: 8px;
+}
+.sd-mascot {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--primary), #10b981);
+  color: #fff; display: grid; place-items: center;
+  box-shadow: 0 2px 8px rgba(15, 118, 110, 0.28);
+}
+.sd-title { font-weight: 800; font-size: 0.85rem; line-height: 1.2; }
+.sd-rank { font-size: 0.73rem; color: var(--primary); font-weight: 700; }
+.sd-toggle {
+  border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+  width: 26px; height: 26px; border-radius: 8px; cursor: pointer;
+  display: grid; place-items: center; font-weight: 800; font-size: 0.9rem;
+}
+.sd-toggle:hover { border-color: var(--primary); color: var(--primary); }
+
+.sd-hero {
+  display: flex; align-items: center; gap: 11px;
+  background: var(--card-2); border: 1px solid var(--border);
+  border-radius: 11px; padding: 9px 10px;
+}
+.sd-ring-wrap { position: relative; width: 60px; height: 60px; flex-shrink: 0; }
+.sd-ring-wrap svg { width: 60px; height: 60px; transform: rotate(-90deg); }
+.sd-ring-bg { fill: none; stroke: var(--border); stroke-width: 6; }
+.sd-ring-fg {
+  fill: none; stroke: url(#sdGrad); stroke-width: 6; stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s ease;
+}
+.sd-ring-txt {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-weight: 800; font-size: 0.84rem; color: var(--text);
+}
+.sd-hero-info { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.sd-big { font-size: 0.94rem; font-weight: 800; line-height: 1.2; }
+.sd-sub { font-size: 0.74rem; color: var(--muted); }
+.sd-minibar {
+  height: 6px; border-radius: 999px; background: var(--border);
+  overflow: hidden; display: flex; margin-top: 2px;
+}
+.sd-minibar-ok { background: var(--ok-bd); height: 100%; }
+.sd-minibar-bad { background: var(--bad-bd); height: 100%; }
+
+.sd-countdown {
+  display: flex; align-items: center; gap: 9px;
+  background: var(--warn-bg); border: 1px solid var(--warn-bd); color: var(--warn-tx);
+  border-radius: 10px; padding: 7px 9px;
+}
+.sd-cd-ico { font-size: 1.25rem; line-height: 1; flex-shrink: 0; }
+.sd-cd-main { font-weight: 800; font-size: 0.81rem; line-height: 1.25; }
+.sd-cd-sub { font-size: 0.72rem; opacity: 0.9; }
+
+.sd-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.sd-stat {
+  background: var(--card-2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 7px 8px;
+}
+.sd-stat.clickable { cursor: pointer; }
+.sd-stat.clickable:hover { border-color: var(--primary); }
+.sd-stat-lbl { font-size: 0.71rem; color: var(--muted); font-weight: 600; }
+.sd-stat-val { font-size: 0.92rem; font-weight: 800; margin-top: 1px; }
+.sd-goal-bar {
+  height: 4px; border-radius: 999px; background: var(--border);
+  overflow: hidden; margin-top: 5px;
+}
+.sd-goal-fill { height: 100%; background: var(--primary); transition: width 0.25s; }
+
+.sd-week {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+}
+.sd-day {
+  text-align: center; padding: 4px 0; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--card-2);
+  font-size: 0.67rem; font-weight: 700; color: var(--muted);
+}
+.sd-day.active {
+  background: var(--primary-soft); border-color: var(--primary); color: var(--primary-text);
+}
+.sd-day.today { box-shadow: inset 0 0 0 1.5px var(--primary); }
+
+.sd-topics summary {
+  cursor: pointer; font-size: 0.76rem; font-weight: 700; color: var(--muted);
+  user-select: none; padding: 2px 0;
+}
+.sd-topics summary:hover { color: var(--primary); }
+.sd-topic-list {
+  margin-top: 6px; display: grid; gap: 5px; max-height: 160px; overflow-y: auto;
+}
+.sd-trow {
+  border: 0; background: transparent; padding: 3px 4px; border-radius: 6px;
+  cursor: pointer; display: grid; grid-template-columns: 1fr 48px; gap: 6px;
+  align-items: center; text-align: left; color: var(--text); font-size: 0.73rem;
+}
+.sd-trow:hover { background: var(--card-2); }
+.sd-tbar { height: 4px; background: var(--border); border-radius: 999px; overflow: hidden; margin-top: 2px; }
+.sd-tbar > i { display: block; height: 100%; background: var(--primary); }
+.sd-tcnt { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.71rem; }
+
+.sd-quick-btn {
+  width: 100%; justify-content: center; padding: 8px 10px;
+  border-radius: 10px; font-size: 0.82rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--primary), #0d9488);
+  color: #fff; border: 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.25);
+}
+.sd-quick-btn:hover { filter: brightness(1.06); }
+
+@media (max-width: 900px) {
+  .study-dock {
+    top: auto; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(320px, calc(100vw - 24px));
+    max-height: 76vh;
+  }
+  main.wrap { padding-bottom: 78px; }
+}
 @media (max-width: 600px) {
   .bar-row { grid-template-columns: 120px 1fr 32px; }
   .exam-bar { top: 96px; }
@@ -339,7 +488,7 @@ select:focus, input[type="search"]:focus, textarea:focus {
         </svg>
       </div>
       <div>
-        <h1>SHPT Pro – Ôn thi Sinh học phân tử <span class="author-badge">✍️ Dr.T</span></h1>
+        <h1>SHPT Pro – Ôn thi Sinh học phân tử <span class="author-badge">✍️ Dr.Tùng</span></h1>
         <p class="sub"><span id="totalCount">0</span> câu chuẩn hoá · 100% câu có ⚡ Mẹo đánh nhanh riêng · Né bẫy trùng · Ôn câu sai</p>
       </div>
       <div class="spacer"></div>
@@ -495,14 +644,95 @@ select:focus, input[type="search"]:focus, textarea:focus {
     </div>
     <div class="panel">
       <h2>✍️ Thông tin tác giả</h2>
-      <p class="muted" style="margin:0;">Bộ đề ôn tập <strong>SHPT Pro – Ôn thi Sinh học phân tử</strong> được biên soạn và tổng hợp bởi <strong>Dr.T</strong>.</p>
+      <p class="muted" style="margin:0;">Bộ đề ôn tập <strong>SHPT Pro – Ôn thi Sinh học phân tử</strong> được biên soạn và tổng hợp bởi <strong>Dr.Tùng</strong>.</p>
     </div>
   </section>
 </main>
 
 <footer class="site-footer wrap">
-  SHPT Pro – Ôn thi Sinh học phân tử · Biên soạn bởi <strong>Dr.T</strong>
+  SHPT Pro – Ôn thi Sinh học phân tử · Biên soạn bởi <strong>Dr.Tùng</strong>
 </footer>
+
+<!-- Floating Study Roadmap Widget -->
+<aside id="studyDock" class="study-dock" aria-label="Lộ trình học SHPT">
+  <div class="sd-pill">
+    <button id="sdExpandBtn" class="sd-pill-main" type="button" title="Mở bảng lộ trình học">
+      <span>🧬</span>
+      <span id="sdPillPct">0%</span>
+      <span id="sdPillMeta" class="sd-pill-meta">0/0 · 🔥0d</span>
+    </button>
+    <button id="sdPillQuick" class="sd-pill-quick" type="button" title="Làm đề nhanh 30 câu">⚡ Đề nhanh</button>
+  </div>
+  <div class="sd-card">
+    <div class="sd-head">
+      <div class="sd-mascot" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>
+          <path d="M8.5 7h7M8.5 17h7M9.5 12h5" stroke-opacity="0.85"/>
+        </svg>
+      </div>
+      <div style="min-width:0; flex:1;">
+        <div class="sd-title">Lộ trình ôn thi · Dr.Tùng</div>
+        <div id="sdRank" class="sd-rank">🌱 Khởi động DNA</div>
+      </div>
+      <button id="sdCollapseBtn" class="sd-toggle" type="button" title="Thu gọn" aria-label="Thu gọn bảng lộ trình">−</button>
+    </div>
+
+    <div class="sd-hero">
+      <div class="sd-ring-wrap">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="sdGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0f766e"/>
+              <stop offset="100%" stop-color="#22c55e"/>
+            </linearGradient>
+          </defs>
+          <circle class="sd-ring-bg" cx="32" cy="32" r="26"/>
+          <circle id="sdRingFg" class="sd-ring-fg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/>
+        </svg>
+        <div id="sdPct" class="sd-ring-txt">0%</div>
+      </div>
+      <div class="sd-hero-info">
+        <div id="sdDoneText" class="sd-big">0 / 0 câu</div>
+        <div id="sdAccText" class="sd-sub">Đúng 0 · Sai 0</div>
+        <div class="sd-minibar">
+          <div id="sdBarOk" class="sd-minibar-ok" style="width:0%"></div>
+          <div id="sdBarBad" class="sd-minibar-bad" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sd-countdown">
+      <div class="sd-cd-ico" aria-hidden="true">⏳</div>
+      <div style="min-width:0;">
+        <div id="sdCdMain" class="sd-cd-main">Thi 17/01/2027</div>
+        <div id="sdCdSub" class="sd-cd-sub">Đang tính tiến độ...</div>
+      </div>
+    </div>
+
+    <div class="sd-stats">
+      <div id="sdTodayBox" class="sd-stat clickable" title="Bấm để đổi mục tiêu câu/ngày">
+        <div class="sd-stat-lbl">📅 Hôm nay (bấm đổi)</div>
+        <div id="sdTodayVal" class="sd-stat-val">0 / 50</div>
+        <div class="sd-goal-bar"><div id="sdGoalFill" class="sd-goal-fill" style="width:0%"></div></div>
+      </div>
+      <div class="sd-stat">
+        <div class="sd-stat-lbl">🔥 Chuỗi ngày học</div>
+        <div id="sdStreakVal" class="sd-stat-val">0 ngày</div>
+        <div id="sdBestStreak" class="sd-sub">Kỷ lục: 0 ngày</div>
+      </div>
+    </div>
+
+    <div id="sdWeek" class="sd-week" aria-label="7 ngày gần nhất"></div>
+
+    <details class="sd-topics">
+      <summary>📚 Tiến độ theo 9 bài (bấm để lọc)</summary>
+      <div id="sdTopicList" class="sd-topic-list"></div>
+    </details>
+
+    <button id="sdQuickBtn" class="sd-quick-btn" type="button">⚡ Làm đề nhanh (30 câu)</button>
+  </div>
+</aside>
 
 <!-- In-page Confirmation Modal -->
 <div id="modalBg" class="modal-bg" role="dialog" aria-modal="true">
@@ -641,7 +871,15 @@ var LS_KEY = 'shpt-pro-v1';
 var DB_NAME = 'shpt_pro_db';
 var DB_STORE = 'kv';
 var db = null;
-var store = {version:1, ans:{}, wrong:{}, flag:{}, notes:{}, theme:null};
+var store = {version:1, ans:{}, wrong:{}, flag:{}, notes:{}, theme:null, study:{days:{}, goal:50, bestStreak:0, collapsed:null}};
+
+function ensureStudy(){
+  if (!store.study || typeof store.study !== 'object') store.study = {};
+  if (!store.study.days || typeof store.study.days !== 'object') store.study.days = {};
+  if (!store.study.goal) store.study.goal = 50;
+  if (!store.study.bestStreak) store.study.bestStreak = 0;
+  if (store.study.collapsed === undefined) store.study.collapsed = null;
+}
 
 function loadLS(){
   try {
@@ -653,12 +891,15 @@ function loadLS(){
       store.flag = o.flag || {};
       store.notes = o.notes || {};
       store.theme = o.theme || null;
+      if (o.study && typeof o.study === 'object') store.study = o.study;
     }
   } catch(e){}
+  ensureStudy();
 }
 loadLS();
 
 function save(){
+  ensureStudy();
   var payload = JSON.stringify(store);
   try { localStorage.setItem(LS_KEY, payload); } catch(e){}
   if (db) {
@@ -673,6 +914,7 @@ function save(){
     $('storageBadge').textContent = 'Đã lưu cục bộ';
   }
   updateWrongBadge();
+  if (typeof renderStudyDock === 'function') renderStudyDock();
 }
 
 (function initIDB(){
@@ -695,9 +937,12 @@ function save(){
             store.flag = g.result.flag || store.flag;
             store.notes = g.result.notes || store.notes;
             store.theme = g.result.theme || store.theme;
+            if (g.result.study && typeof g.result.study === 'object') store.study = g.result.study;
+            ensureStudy();
             applyTheme();
             updateWrongBadge();
             refresh(false);
+            if (typeof renderStudyDock === 'function') renderStudyDock();
           }
           $('storageBadge').textContent = 'Lưu tự động: IndexedDB';
         };
@@ -734,7 +979,19 @@ $('themeBtn').addEventListener('click', function(){
   save(); applyTheme();
 });
 
-// ---------- Record Answer (updates wrong tracker) ----------
+// ---------- Record Answer (updates wrong tracker & daily log) ----------
+function dateKey(d){
+  d = d || new Date();
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+function logStudyActivity(delta){
+  ensureStudy();
+  var k = dateKey();
+  store.study.days[k] = (store.study.days[k] || 0) + (delta || 1);
+}
 function recordAnswer(q, letter){
   store.ans[q.id] = letter;
   if (!isRight(q, letter)) {
@@ -744,6 +1001,7 @@ function recordAnswer(q, letter){
     w.last = Date.now();
     store.wrong[q.id] = w;
   }
+  logStudyActivity(1);
   save();
 }
 function getActiveWrongIds(){
@@ -1358,6 +1616,7 @@ function startExam(pool, count, minsPerQ){
     $('examTimer').textContent = '∞';
   }
   renderExam();
+  renderStudyDock();
 }
 
 function renderExam(){
@@ -1420,6 +1679,8 @@ function submitExam(){
       wrongAdded++;
     }
   });
+  var answeredCount = Object.keys(exam.ans).length;
+  if (answeredCount > 0) logStudyActivity(answeredCount);
   save();
 
   var res = $('examResult'); res.textContent = ''; res.hidden = false;
@@ -1439,11 +1700,12 @@ function submitExam(){
     btnRow.appendChild(goW);
   }
   var newE = el('button', 'btn sm', '🔄 Tạo đề thi khác');
-  newE.addEventListener('click', function(){ $('examRun').hidden = true; $('examSetup').hidden = false; });
+  newE.addEventListener('click', function(){ $('examRun').hidden = true; $('examSetup').hidden = false; renderStudyDock(); });
   btnRow.appendChild(newE);
   res.appendChild(btnRow);
 
   renderExam();
+  renderStudyDock();
   res.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
@@ -1459,8 +1721,11 @@ $('examSubmit').addEventListener('click', function(){
 });
 $('examExit').addEventListener('click', function(){
   stopExamTimer();
+  exam.qs = [];
+  exam.submitted = false;
   $('examRun').hidden = true;
   $('examSetup').hidden = false;
+  renderStudyDock();
 });
 
 // ---------- View 5: Backup & Reset ----------
@@ -1508,6 +1773,8 @@ $('importFile').addEventListener('change', function(e){
         store.flag = d.flag || {};
         store.notes = d.notes || {};
         if (d.theme) store.theme = d.theme;
+        if (d.study && typeof d.study === 'object') store.study = d.study;
+        ensureStudy();
         save(); applyTheme(); refresh(true);
         prev.hidden = true;
         showToast('Đã khôi phục tiến độ thành công!');
@@ -1522,12 +1789,191 @@ $('importFile').addEventListener('change', function(e){
 });
 
 $('resetBtn').addEventListener('click', function(){
-  openModal('Xoá toàn bộ tiến độ?', 'Thao tác này sẽ xoá sạch lịch sử làm bài, danh sách câu sai, đánh dấu và ghi chú cá nhân. Bạn nên xuất file sao lưu trước.', 'Xoá sạch', function(){
+  openModal('Xoá toàn bộ tiến độ?', 'Thao tác này sẽ xoá sạch lịch sử làm bài, danh sách câu sai, chuỗi ngày học, đánh dấu và ghi chú cá nhân. Bạn nên xuất file sao lưu trước.', 'Xoá sạch', function(){
     store.ans = {}; store.wrong = {}; store.flag = {}; store.notes = {};
+    store.study = {days:{}, goal:50, bestStreak:0, collapsed:store.study ? store.study.collapsed : null};
     save(); refresh(true);
     showToast('Đã xoá toàn bộ tiến độ');
   });
 });
+
+// ---------- Floating Study Roadmap Dock ----------
+var EXAM_DATE_STR = '2027-01-17';
+var GOAL_STEPS = [30, 50, 80, 100];
+var DAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+
+function computeStreak(){
+  ensureStudy();
+  var days = store.study.days || {};
+  var cur = 0;
+  var d = new Date();
+  d.setHours(12, 0, 0, 0);
+  if (!(days[dateKey(d)] > 0)) {
+    d.setDate(d.getDate() - 1);
+  }
+  while (days[dateKey(d)] > 0) {
+    cur++;
+    d.setDate(d.getDate() - 1);
+  }
+  if (cur > (store.study.bestStreak || 0)) {
+    store.study.bestStreak = cur;
+  }
+  return {cur: cur, best: store.study.bestStreak || cur};
+}
+
+function daysUntilExam(){
+  var now = new Date();
+  var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var parts = EXAM_DATE_STR.split('-');
+  var target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return Math.round((target - today) / 86400000);
+}
+
+function getRankLabel(pct){
+  if (pct >= 100) return '🏆 Thủ khoa SHPT';
+  if (pct >= 80) return '🚀 Sát đích 17/01';
+  if (pct >= 50) return '🔬 Cao thủ SHPT';
+  if (pct >= 20) return '🧪 Thực chiến PCR';
+  if (pct > 0) return '🧬 Đang giải mã gen';
+  return '🌱 Khởi động DNA';
+}
+
+function renderStudyDock(){
+  var dock = $('studyDock');
+  if (!dock) return;
+  ensureStudy();
+
+  var inActiveExam = (state.mode === 'exam' && exam.qs.length > 0 && !exam.submitted && !$('examRun').hidden);
+  dock.hidden = inActiveExam;
+  if (inActiveExam) return;
+
+  var isCollapsed = store.study.collapsed === null ? (window.innerWidth <= 900) : !!store.study.collapsed;
+  dock.classList.toggle('collapsed', isCollapsed);
+
+  var total = DATA.length;
+  var ok = 0, bad = 0;
+  var byTopic = {};
+  DATA.forEach(function(q){
+    if (!byTopic[q.bai]) byTopic[q.bai] = {done:0, tot:0};
+    byTopic[q.bai].tot++;
+    var a = store.ans[q.id];
+    if (a) {
+      byTopic[q.bai].done++;
+      if (isRight(q, a)) ok++; else bad++;
+    }
+  });
+  var done = ok + bad;
+  var pct = total ? Math.round(done / total * 100) : 0;
+  var acc = done ? Math.round(ok / done * 100) : 0;
+
+  var circ = 163.36;
+  $('sdRingFg').style.strokeDashoffset = (circ * (1 - (total ? done / total : 0))).toFixed(2);
+  $('sdPct').textContent = pct + '%';
+  $('sdRank').textContent = getRankLabel(pct);
+  $('sdDoneText').textContent = done + ' / ' + total + ' câu';
+  $('sdAccText').textContent = done ? ('Đúng ' + ok + ' · Sai ' + bad + ' (' + acc + '%)') : 'Chưa làm câu nào';
+  $('sdBarOk').style.width = (total ? (ok / total * 100) : 0).toFixed(1) + '%';
+  $('sdBarBad').style.width = (total ? (bad / total * 100) : 0).toFixed(1) + '%';
+
+  var dLeft = daysUntilExam();
+  var remain = Math.max(0, total - done);
+  if (dLeft > 0) {
+    $('sdCdMain').textContent = 'Thi 17/01/2027 · Còn ' + dLeft + ' ngày';
+    var perDay = Math.ceil(remain / dLeft);
+    $('sdCdSub').textContent = remain > 0 ? ('Gợi ý ~' + perDay + ' câu/ngày để phủ hết') : 'Đã phủ 100% câu hỏi! Ôn lại câu sai nhé 🎉';
+  } else if (dLeft === 0) {
+    $('sdCdMain').textContent = 'Hôm nay thi (17/01/2027)! 🎯';
+    $('sdCdSub').textContent = 'Chúc Dr.Tùng làm bài thật tốt!';
+  } else {
+    $('sdCdMain').textContent = 'Kỳ thi 17/01/2027 đã qua';
+    $('sdCdSub').textContent = 'Đã hoàn thành ' + done + '/' + total + ' câu';
+  }
+
+  var tk = dateKey();
+  var todayDone = (store.study.days && store.study.days[tk]) || 0;
+  var goal = store.study.goal || 50;
+  $('sdTodayVal').textContent = todayDone + ' / ' + goal + (todayDone >= goal ? ' ✓' : '');
+  $('sdGoalFill').style.width = Math.min(100, Math.round(todayDone / goal * 100)) + '%';
+
+  var st = computeStreak();
+  $('sdStreakVal').textContent = st.cur + ' ngày';
+  $('sdBestStreak').textContent = 'Kỷ lục: ' + st.best + ' ngày';
+
+  $('sdPillPct').textContent = pct + '%';
+  $('sdPillMeta').textContent = done + '/' + total + ' · 🔥' + st.cur + 'd' + (dLeft > 0 ? ' · ⏳' + dLeft + 'n' : '');
+
+  var wbox = $('sdWeek'); wbox.textContent = '';
+  for (var i = 6; i >= 0; i--) {
+    var dt = new Date();
+    dt.setDate(dt.getDate() - i);
+    var dk = dateKey(dt);
+    var cnt = (store.study.days && store.study.days[dk]) || 0;
+    var cell = el('div', 'sd-day' + (cnt > 0 ? ' active' : '') + (i === 0 ? ' today' : ''), DAY_LABELS[dt.getDay()]);
+    cell.title = dk + ': ' + cnt + ' câu';
+    wbox.appendChild(cell);
+  }
+
+  var tlist = $('sdTopicList'); tlist.textContent = '';
+  TOPICS.forEach(function(t){
+    var info = byTopic[t.id] || {done:0, tot:0};
+    if (!info.tot) return;
+    var btn = el('button', 'sd-trow');
+    btn.type = 'button';
+    var left = el('div');
+    left.appendChild(el('div', null, t.short));
+    var bar = el('div', 'sd-tbar');
+    var fill = el('i');
+    fill.style.width = Math.round(info.done / info.tot * 100) + '%';
+    bar.appendChild(fill);
+    left.appendChild(bar);
+    btn.appendChild(left);
+    btn.appendChild(el('span', 'sd-tcnt', info.done + '/' + info.tot));
+    btn.addEventListener('click', function(){
+      state.topic = t.id;
+      switchMode('practice');
+      refresh(true);
+      window.scrollTo({top: 0, behavior: 'smooth'});
+      showToast('Đang lọc: ' + t.short);
+    });
+    tlist.appendChild(btn);
+  });
+}
+
+function startQuickExamFromDock(){
+  var pool = DATA.filter(function(q){ return q._isRecent; });
+  var label = 'đề mới 2022–2026';
+  if (state.topic !== 'all') {
+    var topicPool = DATA.filter(function(q){ return q.bai === state.topic; });
+    if (topicPool.length) {
+      pool = topicPool;
+      label = TOPIC[state.topic] ? TOPIC[state.topic].short : 'chủ đề đang chọn';
+    }
+  }
+  switchMode('exam');
+  startExam(pool, Math.min(30, pool.length), 1);
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  showToast('Bắt đầu đề nhanh ' + Math.min(30, pool.length) + ' câu (' + label + ')');
+}
+
+$('sdCollapseBtn').addEventListener('click', function(){
+  ensureStudy();
+  store.study.collapsed = true;
+  save();
+});
+$('sdExpandBtn').addEventListener('click', function(){
+  ensureStudy();
+  store.study.collapsed = false;
+  save();
+});
+$('sdTodayBox').addEventListener('click', function(){
+  ensureStudy();
+  var idx = GOAL_STEPS.indexOf(store.study.goal);
+  store.study.goal = GOAL_STEPS[(idx + 1) % GOAL_STEPS.length];
+  save();
+  showToast('Mục tiêu mỗi ngày: ' + store.study.goal + ' câu');
+});
+$('sdQuickBtn').addEventListener('click', startQuickExamFromDock);
+$('sdPillQuick').addEventListener('click', startQuickExamFromDock);
 
 // ---------- Mode Switching ----------
 function switchMode(m){
@@ -1543,6 +1989,7 @@ function switchMode(m){
   if (m === 'tips') renderTipsView();
   if (m === 'wrong') renderWrongView();
   if (m === 'exam') refresh(false);
+  renderStudyDock();
 }
 document.querySelectorAll('.mode').forEach(function(b){
   b.addEventListener('click', function(){ switchMode(b.dataset.mode); });
@@ -1551,6 +1998,7 @@ document.querySelectorAll('.mode').forEach(function(b){
 // Init
 updateWrongBadge();
 refresh(true);
+renderStudyDock();
 })();
 </script>
 </body>
