@@ -490,6 +490,43 @@ select:focus, input[type="search"]:focus, textarea:focus {
 }
 .sd-quick-btn:hover { filter: brightness(1.06); }
 
+.sd-wrong-box {
+  background: var(--trap-bg); border: 1px solid var(--trap-bd); color: var(--trap-tx);
+  border-radius: 10px; padding: 8px 9px; display: grid; gap: 6px;
+}
+.sd-wrong-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-weight: 800; font-size: 0.78rem;
+}
+.sd-wrong-badge {
+  background: var(--trap-bd); color: #fff; padding: 1px 7px;
+  border-radius: 999px; font-size: 0.71rem; font-weight: 700;
+}
+.sd-wrong-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.sd-pink-btn {
+  border: 1px solid var(--trap-bd); background: var(--card); color: var(--trap-tx);
+  border-radius: 8px; padding: 5px 6px; font-size: 0.74rem; font-weight: 700;
+  cursor: pointer; text-align: center;
+}
+.sd-pink-btn.solid { background: var(--trap-bd); color: #fff; border-color: var(--trap-bd); }
+.sd-pink-btn:hover { filter: brightness(0.95); }
+.btn.pink { background: var(--trap-bg); color: var(--trap-tx); border-color: var(--trap-bd); }
+.btn.pink:hover { filter: brightness(0.96); color: var(--trap-tx); border-color: var(--trap-bd); }
+
+.sd-hist-list {
+  margin-top: 6px; display: grid; gap: 5px; max-height: 170px; overflow-y: auto;
+}
+.sd-hist-item {
+  background: var(--card-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 8px; font-size: 0.73rem; line-height: 1.35;
+}
+.sd-hist-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-weight: 700; color: var(--text);
+}
+.sd-hist-score { color: var(--primary); font-weight: 800; }
+.sd-hist-meta { color: var(--muted); font-size: 0.7rem; margin-top: 2px; }
+
 @media (max-width: 900px) {
   .study-dock {
     top: auto; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
@@ -637,17 +674,23 @@ select:focus, input[type="search"]:focus, textarea:focus {
       <p class="muted">Bốc ngẫu nhiên từ bộ câu hỏi đang lọc ở phía trên. Khi đang làm bài thi thử, mẹo đánh nhanh được ẩn để thi thật; sau khi nộp bài sẽ hiện đầy đủ mẹo và <strong>tự động chuyển câu sai vào tab Ôn câu sai</strong>.</p>
       <div class="row" style="margin-bottom:10px;">
         <label class="field"><span>Số câu</span>
-          <select id="examN"><option value="20">20 câu</option><option value="30" selected>30 câu</option><option value="60">60 câu</option><option value="90">90 câu</option></select>
+          <select id="examN"><option value="20">20 câu</option><option value="30">30 câu</option><option value="50" selected>50 câu</option><option value="60">60 câu</option><option value="90">90 câu</option></select>
         </label>
         <label class="field"><span>Thời gian</span>
-          <select id="examT"><option value="0">Không giới hạn</option><option value="1" selected>1 phút / câu</option><option value="0.75">45 giây / câu</option></select>
+          <select id="examT"><option value="0">Không giới hạn</option><option value="1">1 phút / câu</option><option value="0.8" selected>48 giây / câu (50c · 40p)</option><option value="0.75">45 giây / câu</option></select>
         </label>
       </div>
       <p id="examPool" class="muted"></p>
       <div style="display:flex; flex-wrap:wrap; gap:8px;">
         <button id="examStart" class="btn primary">▶ Bắt đầu thi theo bộ lọc</button>
+        <button id="examQuick50" class="btn">⚡ Đề nhanh 50 câu · 40p</button>
         <button id="examQuick90" class="btn">⚡ Đề chuẩn 90 câu (2022–2026)</button>
+        <button id="examWrongBtn" class="btn pink">🩷 Thi câu từng làm sai</button>
       </div>
+    </div>
+    <div id="examHistPanel" class="panel">
+      <h2>📊 Lịch sử làm đề (<span id="examHistCnt">0</span> lượt)</h2>
+      <div id="examHistList" class="sd-hist-list" style="max-height:none;"></div>
     </div>
     <div id="examRun" hidden>
       <div class="exam-bar panel">
@@ -704,7 +747,7 @@ select:focus, input[type="search"]:focus, textarea:focus {
       <span id="sdPillPct">0%</span>
       <span id="sdPillMeta" class="sd-pill-meta">0/0 · 🔥0d</span>
     </button>
-    <button id="sdPillQuick" class="sd-pill-quick" type="button" title="Làm đề nhanh 30 câu">⚡ Đề nhanh</button>
+    <button id="sdPillQuick" class="sd-pill-quick" type="button" title="Làm đề nhanh 50 câu trong 40 phút">⚡ 50c/40p</button>
   </div>
   <div class="sd-card">
     <div class="sd-head">
@@ -773,7 +816,23 @@ select:focus, input[type="search"]:focus, textarea:focus {
       <div id="sdTopicList" class="sd-topic-list"></div>
     </details>
 
-    <button id="sdQuickBtn" class="sd-quick-btn" type="button">⚡ Làm đề nhanh (30 câu)</button>
+    <button id="sdQuickBtn" class="sd-quick-btn" type="button">⚡ Làm đề nhanh (50 câu · 40p)</button>
+
+    <div class="sd-wrong-box">
+      <div class="sd-wrong-head">
+        <span>🩷 Câu từng làm sai</span>
+        <span id="sdWrongCnt" class="sd-wrong-badge">0 câu</span>
+      </div>
+      <div class="sd-wrong-actions">
+        <button id="sdWrongDrillBtn" class="sd-pink-btn" type="button">🎯 Ôn từng câu</button>
+        <button id="sdWrongExamBtn" class="sd-pink-btn solid" type="button">⏱️ Thi câu sai</button>
+      </div>
+    </div>
+
+    <details class="sd-topics">
+      <summary>📊 Lịch sử làm đề (<span id="sdHistCnt">0</span>)</summary>
+      <div id="sdHistList" class="sd-hist-list"></div>
+    </details>
   </div>
 </aside>
 
@@ -914,7 +973,7 @@ var LS_KEY = 'shpt-pro-v1';
 var DB_NAME = 'shpt_pro_db';
 var DB_STORE = 'kv';
 var db = null;
-var store = {version:1, ans:{}, wrong:{}, flag:{}, notes:{}, theme:null, study:{days:{}, goal:50, bestStreak:0, collapsed:null}};
+var store = {version:1, ans:{}, wrong:{}, flag:{}, notes:{}, theme:null, study:{days:{}, goal:50, bestStreak:0, collapsed:null, examHistory:[]}};
 
 function ensureStudy(){
   if (!store.study || typeof store.study !== 'object') store.study = {};
@@ -922,6 +981,7 @@ function ensureStudy(){
   if (!store.study.goal) store.study.goal = 50;
   if (!store.study.bestStreak) store.study.bestStreak = 0;
   if (store.study.collapsed === undefined) store.study.collapsed = null;
+  if (!Array.isArray(store.study.examHistory)) store.study.examHistory = [];
 }
 
 function loadLS(){
@@ -1953,7 +2013,7 @@ document.addEventListener('keydown', function(e){
 });
 
 // ---------- View 4: Exam ----------
-var exam = {qs:[], ans:{}, submitted:false, timerId:null, leftSec:0};
+var exam = {qs:[], ans:{}, submitted:false, timerId:null, leftSec:0, startedAt:0, label:'Thi thử'};
 
 function stopExamTimer(){
   if (exam.timerId) { clearInterval(exam.timerId); exam.timerId = null; }
@@ -1962,13 +2022,21 @@ function fmtTime(sec){
   var m = Math.floor(sec / 60), s = sec % 60;
   return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
 }
-function startExam(pool, count, minsPerQ){
+function fmtDuration(sec){
+  sec = Math.max(0, Math.round(sec || 0));
+  var m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? (m + 'p' + (s < 10 ? '0' : '') + s + 's') : (s + 's');
+}
+function startExam(pool, count, minsPerQ, label){
   stopExamTimer();
   if (!pool.length) { showToast('Không có câu hỏi để tạo đề thi'); return; }
   exam.qs = shuffle(pool).slice(0, Math.min(count, pool.length));
   exam.ans = {};
   exam.submitted = false;
+  exam.startedAt = Date.now();
+  exam.label = label || ('Thi ' + exam.qs.length + ' câu');
   $('examSetup').hidden = true;
+  if ($('examHistPanel')) $('examHistPanel').hidden = true;
   $('examRun').hidden = false;
   $('examResult').hidden = true;
   $('examSubmit').hidden = false;
@@ -2029,6 +2097,7 @@ function submitExam(){
   stopExamTimer();
   exam.submitted = true;
   $('examSubmit').hidden = true;
+  var elapsedSec = Math.max(1, Math.round((Date.now() - (exam.startedAt || Date.now())) / 1000));
   var ok = 0, wrongAdded = 0;
   var byT = {};
   exam.qs.forEach(function(q){
@@ -2049,12 +2118,26 @@ function submitExam(){
   });
   var answeredCount = Object.keys(exam.ans).length;
   if (answeredCount > 0) logStudyActivity(answeredCount);
+
+  var totQ = exam.qs.length;
+  var pctNum = totQ ? Number((ok / totQ * 100).toFixed(1)) : 0;
+  var avgSec = totQ ? Number((elapsedSec / totQ).toFixed(1)) : 0;
+  ensureStudy();
+  store.study.examHistory.unshift({
+    at: Date.now(),
+    label: exam.label || ('Thi ' + totQ + ' câu'),
+    ok: ok,
+    total: totQ,
+    pct: pctNum,
+    elapsedSec: elapsedSec,
+    avgSec: avgSec
+  });
+  if (store.study.examHistory.length > 50) store.study.examHistory = store.study.examHistory.slice(0, 50);
   save();
 
   var res = $('examResult'); res.textContent = ''; res.hidden = false;
-  var pct = exam.qs.length ? (ok / exam.qs.length * 100).toFixed(1) : '0';
-  res.appendChild(el('h2', null, 'Kết quả: ' + ok + ' / ' + exam.qs.length + ' (' + pct + '%)'));
-  res.appendChild(el('p', 'muted', 'Đã tự động lưu ' + wrongAdded + ' câu sai/bỏ trống vào tab ❌ Ôn câu sai.'));
+  res.appendChild(el('h2', null, 'Kết quả: ' + ok + ' / ' + totQ + ' (' + pctNum + '%)'));
+  res.appendChild(el('p', 'muted', '⏱ Thời gian: ' + fmtDuration(elapsedSec) + ' · Trung bình: ' + avgSec + ' giây/câu · Đã lưu ' + wrongAdded + ' câu sai/bỏ trống vào tab ❌ Ôn câu sai.'));
   var ul = el('ul', 'cite-list');
   Object.keys(byT).sort(function(a,b){return +a - +b;}).forEach(function(b){
     var t = TOPIC[b] ? TOPIC[b].short : ('Bài ' + b);
@@ -2068,7 +2151,11 @@ function submitExam(){
     btnRow.appendChild(goW);
   }
   var newE = el('button', 'btn sm', '🔄 Tạo đề thi khác');
-  newE.addEventListener('click', function(){ $('examRun').hidden = true; $('examSetup').hidden = false; renderStudyDock(); });
+  newE.addEventListener('click', function(){
+    $('examRun').hidden = true; $('examSetup').hidden = false;
+    if ($('examHistPanel')) $('examHistPanel').hidden = false;
+    renderStudyDock();
+  });
   btnRow.appendChild(newE);
   res.appendChild(btnRow);
 
@@ -2078,11 +2165,18 @@ function submitExam(){
 }
 
 $('examStart').addEventListener('click', function(){
-  startExam(getFiltered(), Number($('examN').value), Number($('examT').value));
+  var n = Number($('examN').value);
+  startExam(getFiltered(), n, Number($('examT').value), 'Thi lọc ' + n + 'c');
+});
+$('examQuick50').addEventListener('click', function(){
+  startQuickExamFromDock();
 });
 $('examQuick90').addEventListener('click', function(){
   var recentPool = DATA.filter(function(q){ return q._isRecent; });
-  startExam(recentPool, 90, 1);
+  startExam(recentPool, 90, 1, 'Đề chuẩn 90c');
+});
+$('examWrongBtn').addEventListener('click', function(){
+  startWrongExam();
 });
 $('examSubmit').addEventListener('click', function(){
   openModal('Nộp bài thi thử?', 'Bạn đã làm ' + Object.keys(exam.ans).length + '/' + exam.qs.length + ' câu. Nộp bài để chấm điểm ngay?', 'Nộp bài', submitExam);
@@ -2093,6 +2187,7 @@ $('examExit').addEventListener('click', function(){
   exam.submitted = false;
   $('examRun').hidden = true;
   $('examSetup').hidden = false;
+  if ($('examHistPanel')) $('examHistPanel').hidden = false;
   renderStudyDock();
 });
 
@@ -2305,22 +2400,94 @@ function renderStudyDock(){
     });
     tlist.appendChild(btn);
   });
+
+  // Pink wrong-questions box count (all ever-wrong or active wrong)
+  var activeWrong = getActiveWrongIds().length;
+  var everWrong = Object.keys(store.wrong).filter(function(id){ return QMAP[id]; }).length;
+  var sdWrongEl = $('sdWrongCnt');
+  if (sdWrongEl) sdWrongEl.textContent = activeWrong + ' câu' + (everWrong > activeWrong ? (' (tổng ' + everWrong + ')') : '');
+
+  renderExamHistory();
+}
+
+function fmtDateTime(ts){
+  var d = new Date(ts);
+  var dd = String(d.getDate()).padStart(2, '0');
+  var mm = String(d.getMonth() + 1).padStart(2, '0');
+  var hh = String(d.getHours()).padStart(2, '0');
+  var mi = String(d.getMinutes()).padStart(2, '0');
+  return dd + '/' + mm + ' ' + hh + ':' + mi;
+}
+
+function buildHistoryItem(h){
+  var item = el('div', 'sd-hist-item');
+  var top = el('div', 'sd-hist-top');
+  top.appendChild(el('span', null, fmtDateTime(h.at) + ' · ' + h.label));
+  top.appendChild(el('span', 'sd-hist-score', h.ok + '/' + h.total + ' (' + h.pct + '%)'));
+  item.appendChild(top);
+  item.appendChild(el('div', 'sd-hist-meta', '⏱ ' + fmtDuration(h.elapsedSec) + ' · TB ' + h.avgSec + ' giây/câu'));
+  return item;
+}
+
+function renderExamHistory(){
+  ensureStudy();
+  var list = store.study.examHistory || [];
+  if ($('sdHistCnt')) $('sdHistCnt').textContent = String(list.length);
+  if ($('examHistCnt')) $('examHistCnt').textContent = String(list.length);
+
+  var dockBox = $('sdHistList');
+  if (dockBox) {
+    dockBox.textContent = '';
+    if (!list.length) {
+      dockBox.appendChild(el('div', 'sd-sub', 'Chưa có lịch sử làm đề. Bấm "Làm đề nhanh" để thử ngay!'));
+    } else {
+      list.slice(0, 10).forEach(function(h){ dockBox.appendChild(buildHistoryItem(h)); });
+    }
+  }
+
+  var tabBox = $('examHistList');
+  if (tabBox) {
+    tabBox.textContent = '';
+    if (!list.length) {
+      tabBox.appendChild(el('div', 'muted', 'Bạn chưa hoàn thành đề thi thử nào. Sau khi nộp bài, kết quả (số câu đúng, tổng thời gian, trung bình giây/câu) sẽ tự động lưu tại đây.'));
+    } else {
+      list.forEach(function(h){ tabBox.appendChild(buildHistoryItem(h)); });
+    }
+  }
 }
 
 function startQuickExamFromDock(){
   var pool = DATA.filter(function(q){ return q._isRecent; });
-  var label = 'đề mới 2022–2026';
+  var label = 'Đề nhanh 50c · 40p';
   if (state.topic !== 'all') {
     var topicPool = DATA.filter(function(q){ return q.bai === state.topic; });
     if (topicPool.length) {
       pool = topicPool;
-      label = TOPIC[state.topic] ? TOPIC[state.topic].short : 'chủ đề đang chọn';
+      label = 'Đề nhanh (' + (TOPIC[state.topic] ? TOPIC[state.topic].short : 'lọc') + ')';
     }
   }
+  var n = Math.min(50, pool.length);
   switchMode('exam');
-  startExam(pool, Math.min(30, pool.length), 1);
+  startExam(pool, n, 0.8, label);
   window.scrollTo({top: 0, behavior: 'smooth'});
-  showToast('Bắt đầu đề nhanh ' + Math.min(30, pool.length) + ' câu (' + label + ')');
+  showToast('Bắt đầu đề nhanh ' + n + ' câu · ' + Math.round(n * 0.8) + ' phút');
+}
+
+function startWrongExam(){
+  var ids = getActiveWrongIds();
+  if (!ids.length) {
+    ids = Object.keys(store.wrong).filter(function(id){ return QMAP[id]; });
+  }
+  if (!ids.length) {
+    showToast('Bạn chưa có câu sai nào để thi thử!');
+    return;
+  }
+  var pool = ids.map(function(id){ return QMAP[id]; }).filter(Boolean);
+  var n = Math.min(50, pool.length);
+  switchMode('exam');
+  startExam(pool, n, 0.8, 'Thi câu sai (' + n + 'c)');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  showToast('Bắt đầu thi ' + n + ' câu từng làm sai');
 }
 
 $('sdCollapseBtn').addEventListener('click', function(){
@@ -2342,6 +2509,11 @@ $('sdTodayBox').addEventListener('click', function(){
 });
 $('sdQuickBtn').addEventListener('click', startQuickExamFromDock);
 $('sdPillQuick').addEventListener('click', startQuickExamFromDock);
+$('sdWrongDrillBtn').addEventListener('click', function(){
+  switchMode('wrong');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
+$('sdWrongExamBtn').addEventListener('click', startWrongExam);
 
 // ---------- Mode Switching ----------
 function switchMode(m){
