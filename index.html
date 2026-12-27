@@ -1308,24 +1308,154 @@ function renderProgress(pool){
 }
 
 // ---------- Per-question Tip Box Builder ----------
+var KEY_SIGNALS = [
+  [/bach cau cap dong lympho|\ball\b/, 'ALL'],
+  [/bach cau cap dong tuy|\baml\b/, 'AML'],
+  [/bach cau man dong tuy|\bcml\b/, 'CML'],
+  [/bach cau man dong lympho|\bcll\b/, 'CLL'],
+  [/da hong cau nguyen phat|\bpv\b/, 'Đa hồng cầu PV'],
+  [/double[\s-]*hit/, 'Double-hit lymphoma'],
+  [/lymphoma.*te bao b|lymphoma b/, 'Lymphoma B'],
+  [/lymphoma.*te bao t|lymphoma t/, 'Lymphoma T'],
+  [/da u tuy/, 'Đa u tủy'],
+  [/hoi chung down|\bdown\b/, 'HC Down'],
+  [/klinefelter/, 'Klinefelter'],
+  [/alpha[\s-]*thalassemia/, 'Alpha-Thalassemia'],
+  [/beta[\s-]*thalassemia/, 'Beta-Thalassemia'],
+  [/thalassemia/, 'Thalassemia'],
+  [/huyet khoi tinh mach sau/, 'Huyết khối TM sâu'],
+  [/wilson/, 'Bệnh Wilson'],
+  [/progeria|lmna/, 'Progeria (LMNA)'],
+  [/lynch|hnpcc/, 'HC Lynch'],
+  [/mo dem duong tieu hoa|\bgist\b/, 'GIST'],
+  [/ung thu phoi/, 'UT phổi'],
+  [/ung thu dai truc trang/, 'UT đại trực tràng'],
+  [/ung thu vu/, 'UT vú'],
+  [/ung thu buong trung/, 'UT buồng trứng'],
+  [/ung thu gan/, 'UT gan'],
+  [/suy giap bam sinh/, 'Suy giáp bẩm sinh'],
+  [/de khang hormone giap/, 'Đề kháng hormone giáp'],
+  [/dai thao duong|dtd/, 'ĐTĐ'],
+  [/parkinson/, 'Parkinson'],
+  [/duchenne/, 'Duchenne'],
+  [/charcot.marie|\bcmt\b/, 'CMT'],
+  [/qua man.*type i\b|di ung.*som/, 'Dị ứng Type I'],
+  [/qua man.*type iv|type iv.*qua man/, 'Quá mẫn Type IV'],
+  [/man cam|sensitization/, 'Mẫn cảm'],
+  [/gell.coombs/, 'Gell-Coombs'],
+  [/\bhiv\b/, 'HIV'],
+  [/clopidogrel/, 'Clopidogrel'],
+  [/omeprazole/, 'Omeprazole'],
+  [/uc che bom proton|\bppi\b/, 'PPI'],
+  [/carbamazepine/, 'Carbamazepine'],
+  [/allopurinol/, 'Allopurinol'],
+  [/abacavir/, 'Abacavir'],
+  [/khang giap/, 'Kháng giáp'],
+  [/imatinib/, 'Kháng imatinib'],
+  [/cetuximab/, 'Cetuximab'],
+  [/cyp2c19/, 'CYP2C19'],
+  [/\bhla\b/, 'HLA'],
+  [/bcr[\s\/-]*abl/, 'BCR-ABL'],
+  [/leiden/, 'Yếu tố V Leiden'],
+  [/brca1|brca2|\bbrca\b/, 'BRCA1/2'],
+  [/\bkras\b/, 'KRAS'],
+  [/\btp53\b|\bp53\b/, 'TP53'],
+  [/egfr/, 'EGFR'],
+  [/jak2/, 'JAK2'],
+  [/maldi/, 'MALDI-TOF'],
+  [/real[\s-]*time pcr/, 'Real-time PCR'],
+  [/\bct\b|chu ky nguong/, 'Giá trị Ct'],
+  [/chung am|negative control/, 'Chứng âm'],
+  [/truoc phan tich|preanalytical/, 'Tiền phân tích'],
+  [/detected/, 'Kết quả Detected'],
+  [/\bfish\b/, 'FISH'],
+  [/\bmlpa\b/, 'MLPA'],
+  [/flow cytometry/, 'Flow cytometry'],
+  [/banding|nhuom bang|bang r|bang g/, 'Nhuộm băng NST'],
+  [/nuoi cay.*nhiem sac the|benh pham/, 'Nuôi cấy NST'],
+  [/to hop gen/, 'Tạo tổ hợp gen'],
+  [/dong te bao/, 'Dòng tế bào NST'],
+  [/iscn|ins\(|der\(|idic\(|inv\(/, 'Ký hiệu ISCN'],
+  [/ligase/, 'ADN ligase'],
+  [/helicase/, 'Helicase'],
+  [/topoisomerase/, 'Topoisomerase'],
+  [/primase/, 'Primase'],
+  [/dna polymerase|adn polymerase/, 'DNA pol'],
+  [/okazaki/, 'Đoạn Okazaki'],
+  [/phien ma|transcription/, 'Phiên mã'],
+  [/dich ma|translation/, 'Dịch mã'],
+  [/nhan doi|tai ban/, 'Nhân đôi ADN'],
+  [/bien tinh/, 'Biến tính ADN'],
+  [/cat noi|splicing/, 'Cắt nối ARN'],
+  [/intron/, 'Intron'],
+  [/hormone/, 'Hormone'],
+  [/pharmacogen/, 'Pharmacogenetics'],
+  [/somatic|sinh duong/, 'Đột biến somatic'],
+  [/germline|dong mam/, 'Đột biến dòng mầm'],
+  [/tien luong xau/, 'tiên lượng XẤU'],
+  [/tien luong tot/, 'tiên lượng TỐT'],
+  [/driver|chu dao/, 'gen driver'],
+  [/dich nham|dich dieu tri/, 'đích điều trị'],
+  [/pho bien nhat/, 'phổ biến nhất'],
+  [/uu tien/, 'ưu tiên'],
+  [/phan loai/, 'phân loại'],
+  [/dieu hoa/, 'điều hòa']
+];
+
 function extractShortKey(q){
-  var cue = (q.meo && q.meo.cue) || '';
-  var isNeg = /ngoai tru|chon cau sai|khong dung|khong phai|khong thuoc|khong co|khong can|sai khi noi|phat bieu sai/.test(fold(q.stem));
-  var m = cue.match(/(?:chốt nhanh từ khoá|khoanh ngay ý)\s*:\s*(.+)$/i);
-  var ansKey = m ? m[1].trim() : q.ans.map(function(a){ return optText(q, a); }).join(' / ');
-  ansKey = ansKey.replace(/\.$/, '').trim();
-  if (ansKey.length > 82) ansKey = ansKey.slice(0, 79).replace(/\s+\S*$/, '') + '…';
+  var stem = q.stem || '';
+  var fstem = fold(stem);
+  var isNeg = /ngoai tru|chon cau sai|khong dung|khong phai|khong thuoc|khong co|khong can|sai khi noi|phat bieu sai/.test(fstem);
+  var negTag = fstem.indexOf('ngoai tru') >= 0 ? '[NGOẠI TRỪ] ' : (isNeg ? '[CHỌN SAI] ' : '');
 
-  // Compact stem trigger (3-6 core words)
-  var st = (q.stem || '').trim()
-    .replace(/^(trong quá trình |khi nói về |phát biểu nào (sau đây |dưới đây )?(là )?(đúng|không đúng|sai) (khi nói về |về )?|hãy chọn câu (đúng|sai) (khi nói về |về )?|chọn câu (đúng|sai)( khi nói về | về )?|trong những rối loạn nào sau đây,?\s*|các loại |nhóm |loại |đặc điểm (của |nào )?|nguyên nhân (của )?|vai trò (của )?)/i, '')
-    .replace(/(,?\s*(chọn câu đúng|chọn câu sai|ngoại trừ|là gì|như thế nào|có đặc điểm nào|sau đây|dưới đây|gồm|là))\s*[:?.]*$/i, '')
-    .replace(/[?:.]+$/, '').trim();
-  var words = st.split(/\s+/);
-  if (words.length > 6) st = words.slice(0, 6).join(' ') + '…';
+  var tags = [];
+  for (var i = 0; i < KEY_SIGNALS.length; i++) {
+    if (KEY_SIGNALS[i][0].test(fstem) && tags.indexOf(KEY_SIGNALS[i][1]) < 0) {
+      tags.push(KEY_SIGNALS[i][1]);
+      if (tags.length >= 3) break;
+    }
+  }
+  var mCode = stem.match(/(?:ins|der|idic|inv|del|dup|t)\([^)]+\)(?:\([^)]+\))?|IVS\d+[+−-]\d+|c\.\d+[A-Z>]+|[ATCG]{6,}/);
+  if (mCode && tags.indexOf(mCode[0]) < 0) tags.unshift(mCode[0]);
 
-  var prefix = isNeg ? '🔑 (SAI/NGOẠI TRỪ) ' : '🔑 ';
-  return prefix + (st ? (st + ' → ') : '') + ansKey;
+  var left = '';
+  if (tags.length) {
+    left = tags.slice(0, 3).join(' · ');
+  } else {
+    var st = stem.trim()
+      .replace(/^(trong quá trình |khi nói về |phát biểu nào (sau đây |dưới đây )?(là )?(đúng|không đúng|sai) (khi nói về |về )?|hãy chọn câu (đúng|sai) (khi nói về |về )?|chọn câu (đúng|sai)( khi nói về | về )?|trong những rối loạn nào sau đây,?\s*|các loại |nhóm |loại |đặc điểm (của |nào )?|nguyên nhân (của )?|vai trò (của )?)/i, '')
+      .replace(/(,?\s*(chọn câu đúng|chọn câu sai|ngoại trừ|là gì|như thế nào|có đặc điểm nào|sau đây|dưới đây|gồm|là))\s*[:?.]*$/i, '')
+      .replace(/[?:.]+$/, '').trim();
+    var words = st.split(/\s+/);
+    left = words.length > 7 ? (words.slice(0, 7).join(' ') + '…') : st;
+  }
+
+  var ans = q.ans.map(function(a){ return optText(q, a).replace(/\.$/, '').trim(); }).join(' / ');
+  var fans = fold(ans);
+  if (/tat ca.*dung|ca.*gen tren|ca.*cau tren/.test(fans)) {
+    var items = (q.opts || []).filter(function(p){
+      return !isRight(q, p[0]) && !/tat ca|ca [a-e]/.test(fold(p[1]));
+    }).slice(0, 3).map(function(p){
+      var t = p[1].replace(/\.$/, '').trim();
+      return t.length > 34 ? (t.slice(0, 32).replace(/\s+\S*$/, '') + '…') : t;
+    });
+    if (items.length) ans = 'Tất cả (' + items.join(' + ') + ')';
+  } else if (/^(?:cau\s+)?(?:ca\s+)?([a-e])\s*(?:va|,|&)\s*([a-e])/.test(fans)) {
+    var mm = fans.match(/([a-e])\s*(?:va|,|&)\s*([a-e])/);
+    if (mm) {
+      var l1 = mm[1].toUpperCase(), l2 = mm[2].toUpperCase();
+      var t1 = optText(q, l1).replace(/\.$/, '').trim();
+      var t2 = optText(q, l2).replace(/\.$/, '').trim();
+      if (t1.length > 34) t1 = t1.slice(0, 32).replace(/\s+\S*$/, '') + '…';
+      if (t2.length > 34) t2 = t2.slice(0, 32).replace(/\s+\S*$/, '') + '…';
+      ans = l1 + '+' + l2 + ' (' + t1 + ' + ' + t2 + ')';
+    }
+  } else if (ans.length > 96) {
+    ans = ans.slice(0, 93).replace(/\s+\S*$/, '') + '…';
+  }
+
+  var dupFlag = DUP_MAP[q.id] ? ' (coi kỹ 4 ý!)' : '';
+  return '🔑 ' + negTag + (left ? (left + ' → ') : '') + ans + dupFlag;
 }
 
 function buildTipBox(q){
