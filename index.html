@@ -250,7 +250,25 @@ select:focus, input[type="search"]:focus, textarea:focus {
 .dup-list { margin-top: 8px; display: grid; gap: 6px; }
 .dup-item {
   background: var(--card); color: var(--text); border: 1px solid var(--border);
-  border-radius: 8px; padding: 7px 10px; font-size: 0.82rem;
+  border-radius: 8px; padding: 8px 10px; font-size: 0.83rem;
+}
+.dup-ver-head {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin-bottom: 6px; font-size: 0.8rem;
+}
+.dup-opts {
+  display: grid; gap: 4px; margin-top: 4px;
+}
+.dup-opt {
+  padding: 4px 8px; border-radius: 6px; font-size: 0.81rem;
+  background: var(--card-2); color: var(--muted); border: 1px solid transparent;
+}
+.dup-opt.is-ans {
+  background: var(--ok-bg); color: var(--ok-tx); border-color: var(--ok-bd);
+  font-weight: 700;
+}
+.box.pick {
+  background: var(--ok-bg); border-left-color: var(--ok-bd); color: var(--ok-tx);
 }
 .qfoot {
   margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
@@ -562,9 +580,19 @@ select:focus, input[type="search"]:focus, textarea:focus {
     <div id="tipsGrid" class="grid-2" style="margin-bottom:18px;"></div>
 
     <div class="panel">
-      <h2>🔄 Bẫy câu trùng &amp; câu sinh đôi dễ nhầm (<span id="trapCount">0</span> nhóm)</h2>
-      <p class="muted">Các câu có <strong>cùng thân câu hỏi</strong> qua nhiều năm thi nhưng <strong>thay đổi bộ phương án hoặc đảo Đúng/Sai</strong>. Đọc lướt rất dễ chọn nhầm theo trí nhớ cũ.</p>
-      <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="onlyDiffTraps" checked> Chỉ hiện nhóm có đáp án khác nhau giữa các đề</label>
+      <h2>⚖️ Câu mâu thuẫn / lỗi đề gốc &amp; Đề xuất chọn đáp án (<span id="conflictCount">0</span> câu)</h2>
+      <p class="muted">Các câu có ≥ 2 ý cùng đúng, lỗi in/tráo phương án hoặc khác nhau giữa slide bài giảng và kiến thức cập nhật — ghi rõ <strong>nên chọn đáp án nào</strong> và <strong>vì sao</strong>.</p>
+      <label class="toggle" style="margin-top:6px;"><input type="checkbox" id="onlyRecentConflicts" checked> Chỉ hiện đề mới 2022–2026 (bỏ câu bộ cũ 2014/2018/193 câu)</label>
+    </div>
+    <div id="conflictsList" style="margin-bottom:18px;"></div>
+
+    <div class="panel">
+      <h2>🔄 Bẫy câu trùng &amp; Đổi đáp án qua các năm (<span id="trapCount">0</span> nhóm)</h2>
+      <p class="muted">So sánh chi tiết <strong>từng năm thi (từ cũ → mới)</strong>: mỗi năm gồm đủ 4 phương án A/B/C/D nào, đến năm sau đổi bộ phương án ra sao và đáp án nào vẫn được chọn.</p>
+      <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:6px;">
+        <label class="toggle"><input type="checkbox" id="onlyDiffTraps" checked> Chỉ hiện nhóm có đáp án khác nhau giữa các đề</label>
+        <label class="toggle"><input type="checkbox" id="onlyRecentTraps" checked> Chỉ đề mới 2022–2026</label>
+      </div>
     </div>
     <div id="trapsList"></div>
   </section>
@@ -1348,6 +1376,108 @@ $('shuffleBtn').addEventListener('click', function(){
 });
 
 // ---------- View 2: Tips & Traps ----------
+var CONFLICT_GUIDE = [
+  {
+    id:'3.1', recent:true, pick:['B'],
+    issue:'Nhiều người phân vân giữa *1 (kiểu dại phổ biến nhất ~60–65%) và *2 (alen đột biến giảm chức năng phổ biến nhất ~25–30%) do chữ "biến thể".',
+    why:'Đề xuất chọn B (CYP2C19*1). Trong bảng tần suất slide Bài 3, thầy liệt kê chung *1, *2, *3, *17 và *1 đứng đầu ở người Việt Nam. Chỉ chọn *2 nếu đề ghi rõ "biến thể đột biến / giảm chức năng phổ biến nhất".'
+  },
+  {
+    id:'3.8', recent:true, pick:['D'],
+    issue:'Slide bài giảng nhấn mạnh *1, *2, *3, ít nói *17 nên dễ băn khoăn giữa *17 và *1.',
+    why:'Đề xuất chọn D (CYP2C19*17). Clopidogrel là tiền thuốc cần CYP2C19 hoạt hóa; *17 là alen tăng chức năng (siêu nhanh) nên ức chế tiểu cầu mạnh hơn cả *1. Minh chứng rõ là sang Đề 04/2025 (#3.22), thầy ra thẳng CYP2C19*1/*17 làm đáp án đúng.'
+  },
+  {
+    id:'3.11', recent:true, pick:['A'],
+    issue:'Cả A (HLA-B*15:02) và C (HLA-A*31:01) đều liên quan quá mẫn do carbamazepine, nhưng đáp án D lại in là "B, C đúng" (B*57:01 là của abacavir — nghi lỗi gõ nhầm từ "A, C đúng").',
+    why:'Đề xuất chọn A (HLA-B*15:02) nếu đề vẫn in "B, C đúng", vì B*15:02 là alen kinh điển gây SJS/TEN (quá mẫn muộn NẶNG) ở người châu Á/VN. Nếu vào phòng thi thấy đề đã sửa thành "A, C đúng" thì chọn ngay "A, C đúng"!'
+  },
+  {
+    id:'3.12', recent:true, pick:['D'],
+    issue:'Lời giảng thầy chủ yếu so sánh esomeprazole với omeprazole, ít nhắc rabeprazole.',
+    why:'Đề xuất chọn D (Rabeprazole). Về dược lý lâm sàng chuẩn, Rabeprazole chuyển hóa chủ yếu qua con đường không enzym (non-enzymatic) nên ít lệ thuộc CYP2C19 nhất trong các PPI (Rabeprazole < Pantoprazole/Esomeprazole < Lansoprazole < Omeprazole).'
+  },
+  {
+    id:'4.8', recent:true, pick:['C'],
+    issue:'Slide xếp "đồng NST" (xuất hiện ở cả B và D) vào nhóm tăng thêm phần gen, không ghi tạo tổ hợp gen; trong khi C ghi "mất đoạn phần nhánh NST".',
+    why:'Đề xuất chọn C (khi đề hỏi CHỌN CÂU SAI), vì chỉ duy nhất C thay "mất đoạn kẽ" (interstitial deletion — nối 2 đầu tạo tổ hợp gen) thành "mất đoạn phần nhánh" (terminal deletion — không tạo tổ hợp gen). Nếu đề đổi thành CHỌN CÂU ĐÚNG thì chọn A.'
+  },
+  {
+    id:'5.12', recent:true, pick:['A'],
+    issue:'Theo WHO 2016 (slide cũ), cả A (MYC + BCL2) và C (MYC + BCL6) đều gọi là double-hit lymphoma; nhưng WHO 2022 chỉ còn giữ MYC + BCL2.',
+    why:'Đề xuất ưu tiên chọn A (MYC và BCL2). Dù chấm theo WHO 2016 hay WHO 2022 thì MYC + BCL2 luôn đúng và chiếm đa số (~70–80%) double-hit.'
+  },
+  {
+    id:'5.19', recent:true, pick:['C'],
+    issue:'Cả A (phát hiện bằng FISH) và C (dấu ấn giúp lựa chọn thuốc điều trị CML) đều đúng chuyên môn.',
+    why:'Đề xuất ưu tiên chọn C. Ý C đúng tuyệt đối trong mọi ngữ cảnh và là thông điệp trọng tâm nhất của bài (chỉ định TKI/imatinib); còn FISH tuy phát hiện được t(9;22) nhưng không định type p210/p190 hay theo dõi đáp ứng phân tử sâu như RT-PCR.'
+  },
+  {
+    id:'5.27', recent:true, pick:['B'],
+    issue:'Mâu thuẫn giữa các năm về ASO-PCR: ở Đề 2023–2025 (#5.10 — Chọn câu SAI), ý "ASO-PCR phù hợp" được xem là đúng (chọn array CGH là sai); nhưng sang Đề 11/2026 (#5.27 — Chọn câu ĐÚNG), ASO-PCR đặt cạnh "NGS có độ nhạy cao".',
+    why:'Đề xuất chọn B (NGS có độ nhạy cao) khi câu hỏi là CHỌN CÂU ĐÚNG có cả NGS và ASO-PCR. Vì kháng imatinib có >100 đột biến điểm, ASO-PCR chỉ bắt được từng đột biến biết trước nên kém hơn NGS (quét toàn bộ vùng kinase với độ nhạy ~1–3%). Còn nếu hỏi CHỌN CÂU SAI có array CGH/FISH → chọn ngay array CGH/FISH.'
+  },
+  {
+    id:'5.37', recent:true, pick:['C'],
+    issue:'Lỗi tráo phương án của Đề 05/2024: cả B (>100 kiểu đột biến) và C (mỗi BN mang >1 kiểu) đều đúng, còn D ghi "A và C đúng" bị sai vì A là FISH (so với Đề 12/2023 #5.44 đã đổi chỗ A và B nhưng quên sửa chữ ở D).',
+    why:'Tuyệt đối KHÔNG chọn D. Đề xuất ưu tiên chọn C (hoặc B — cả 2 đều đúng nguyên văn slide).'
+  },
+  {
+    id:'9.12', recent:true, pick:['C'],
+    issue:'MLPA là xét nghiệm đầu tay cho cả Loạn dưỡng cơ Duchenne (mất/lặp exon DMD) lẫn Charcot-Marie-Tooth 1A (lặp đoạn PMP22).',
+    why:'Đề xuất chọn C (Loạn dưỡng cơ Duchenne). ~70% ca Duchenne do mất/lặp exon trên gen DMD (79 exon) nên MLPA là kỹ thuật kinh điển số 1; còn với CMT (#9.33), bộ đề cùng năm chọn bảng gen mục tiêu (panel).'
+  },
+  {
+    id:'9.16', recent:true, pick:['D'],
+    issue:'Lỗi in đề 04/2025 (nghi thiếu chữ "NGOẠI TRỪ"): cả 3 cặp A (DUOX2–TG), B (TG–TPO), D (TPO–DUOX2) đều gây suy giáp bẩm sinh, chỉ C (SMN1–TG) sai vì SMN1 gây teo cơ tủy.',
+    why:'Nếu vào thi đề ĐÃ SỬA có chữ "NGOẠI TRỪ / KHÔNG" → chọn ngay C (SMN1 và TG). Nếu đề vẫn giữ nguyên văn thiếu chữ như bản 04/2025 → ưu tiên D (TPO và DUOX2 — 2 gen đột biến phổ biến nhất; app chấp nhận A, B, D).'
+  },
+  {
+    id:'4.77', recent:false, pick:['A'],
+    issue:'Cả A (kỳ sau → trước pha S là sợi đôi) và C (Interphase gồm M, G1, S, G2) đều sai.',
+    why:'Bộ cũ 2018. Ưu tiên chọn A (lỗi kinh điển về sợi đơn/sợi đôi); thực tế cả A và C đều sai.'
+  },
+  {
+    id:'5.92', recent:false, pick:['B'],
+    issue:'Cả B (del(17)(p13) nguy cơ xấu) và C (gặp 85% lúc chẩn đoán) đều đúng, nhưng A sai nên không thể chọn D (Tất cả đúng).',
+    why:'Bộ cũ 2018. Chọn B — del(17)(p13) (TP53) là dấu ấn nguy cơ xấu trọng tâm nhất.'
+  },
+  {
+    id:'5.97', recent:false, pick:['C'],
+    issue:'Cả B (FISH đánh giá đáp ứng SHPT) và C (FISH phân biệt điểm gãy major/minor) đều sai.',
+    why:'Bộ cũ 2018. Ưu tiên chọn C (phải dùng RT-PCR mới phân biệt major/minor).'
+  },
+  {
+    id:'7.109', recent:false, pick:['C'],
+    issue:'Đề hỏi codon đột biến KRAS nhiều nhất nhưng có cả Codon 12, Codon 13 và "A và b đều đúng".',
+    why:'Bộ cũ 2018. Có phương án "A và b đều đúng" → chọn C (exon 2 gồm codon 12 và 13). Nếu đề chỉ cho chọn 1 codon duy nhất (#7.108) → chọn Codon 12.'
+  },
+  {
+    id:'1.164', recent:false, pick:['E'],
+    issue:'Thành phần Operon: E (chỉ huy + cấu trúc) vs F (khởi động + cấu trúc) — sách mới gồm cả 3 (P + O + gen cấu trúc).',
+    why:'Bộ cũ 193 câu. Theo đáp án gốc chọn E.'
+  },
+  {
+    id:'1.166', recent:false, pick:['C'],
+    issue:'Cả B (khoảng cách 2 mạch 20 Å) và C (base đối diện liên kết theo NTBS) đều đúng.',
+    why:'Bộ cũ 193 câu. Chọn C theo đáp án gốc.'
+  }
+];
+
+function deckSortKey(deArr){
+  var best = 999999;
+  (deArr || []).forEach(function(d){
+    var m = d.match(/(\d\d)\/(\d{4})/);
+    var v = m ? (+m[2]*100 + +m[1]) : (d.match(/(\d{4})/) ? +d.match(/(\d{4})/)[1]*100 : 190000);
+    if (v < best) best = v;
+  });
+  return best;
+}
+
+function normAnsText(s){
+  return fold(s).replace(/[\s.,;:!?]+$/g, '').replace(/\s+/g, ' ').trim();
+}
+
 function renderTipsView(){
   var fbox = $('tipTopicFilter'); fbox.textContent = '';
   var allB = el('button', 'chip' + (state.tipTopic === 'all' ? ' on' : ''), 'Tất cả 9 bài');
@@ -1369,6 +1499,50 @@ function renderTipsView(){
     grid.appendChild(card);
   });
 
+  // Render Conflicts & Recommendations
+  var onlyRecentC = $('onlyRecentConflicts').checked;
+  var cItems = CONFLICT_GUIDE.filter(function(item){
+    var q = QMAP[item.id];
+    if (!q) return false;
+    if (onlyRecentC && !item.recent) return false;
+    if (state.tipTopic !== 'all' && q.bai !== state.tipTopic) return false;
+    return true;
+  });
+  $('conflictCount').textContent = String(cItems.length);
+  var clist = $('conflictsList'); clist.textContent = '';
+  cItems.forEach(function(item, idx){
+    var q = QMAP[item.id];
+    var box = el('div', 'qcard');
+    var hd = el('div', 'qhead');
+    hd.appendChild(el('span', 'qid', 'Mâu thuẫn #' + (idx+1) + ' · Câu #' + q.id));
+    if (TOPIC[q.bai]) hd.appendChild(el('span', 'tag', TOPIC[q.bai].short));
+    if (q.de && q.de.length) hd.appendChild(el('span', 'tag', q.de.join(', ')));
+    hd.appendChild(el('span', 'tag warn', '⚖️ Cần lưu ý'));
+    box.appendChild(hd);
+    box.appendChild(el('div', 'qstem', q.stem));
+
+    var optsWrap = el('div', 'dup-opts');
+    q.opts.forEach(function(pair){
+      var isPick = item.pick.indexOf(pair[0]) >= 0;
+      var line = el('div', 'dup-opt' + (isPick ? ' is-ans' : ''), (isPick ? '✅ ' : '') + pair[0] + '. ' + pair[1]);
+      optsWrap.appendChild(line);
+    });
+    box.appendChild(optsWrap);
+
+    var wBox = el('div', 'box warn'); wBox.style.marginTop = '8px';
+    wBox.appendChild(el('div', 'box-title', '⚠️ Mâu thuẫn / Lỗi đề ở đâu'));
+    wBox.appendChild(el('div', null, item.issue));
+    box.appendChild(wBox);
+
+    var pBox = el('div', 'box pick'); pBox.style.marginTop = '6px';
+    pBox.appendChild(el('div', 'box-title', '🎯 Đề xuất nên chọn & Vì sao'));
+    pBox.appendChild(el('div', null, item.why));
+    box.appendChild(pBox);
+
+    clist.appendChild(box);
+  });
+
+  // Render Traps (chronological year-by-year with full options)
   var seen = {};
   var groupsList = [];
   Object.keys(DUP_MAP).forEach(function(id){
@@ -1377,42 +1551,64 @@ function renderTipsView(){
     if (seen[key]) return;
     seen[key] = 1;
     var qs = ids.map(function(x){ return QMAP[x]; }).filter(Boolean);
+    qs.sort(function(a, b){ return deckSortKey(a.de) - deckSortKey(b.de); });
     var ansSet = {};
     qs.forEach(function(q){
-      var txt = q.ans.map(function(a){ return fold(optText(q, a)); }).sort().join('|');
+      var txt = q.ans.map(function(a){ return normAnsText(optText(q, a)); }).sort().join('|');
       ansSet[txt] = 1;
     });
     var diff = Object.keys(ansSet).length > 1;
-    groupsList.push({qs: qs, diff: diff});
+    var hasRecent = qs.some(function(q){ return q._isRecent; });
+    groupsList.push({qs: qs, diff: diff, hasRecent: hasRecent, bai: qs[0].bai});
   });
 
   var onlyDiff = $('onlyDiffTraps').checked;
-  var filtered = groupsList.filter(function(g){ return !onlyDiff || g.diff; });
+  var onlyRecentT = $('onlyRecentTraps').checked;
+  var filtered = groupsList.filter(function(g){
+    if (onlyDiff && !g.diff) return false;
+    if (onlyRecentT && !g.hasRecent) return false;
+    if (state.tipTopic !== 'all' && g.bai !== state.tipTopic) return false;
+    return true;
+  });
   $('trapCount').textContent = String(filtered.length);
   var tlist = $('trapsList'); tlist.textContent = '';
   filtered.forEach(function(g, idx){
     var box = el('div', 'qcard');
     var hd = el('div', 'qhead');
     hd.appendChild(el('span', 'qid', 'Nhóm #' + (idx+1)));
-    hd.appendChild(el('span', 'tag trap', g.qs.length + ' phiên bản' + (g.diff ? ' · Khác đáp án!' : ' · Cùng đáp án')));
+    if (TOPIC[g.bai]) hd.appendChild(el('span', 'tag', TOPIC[g.bai].short));
+    hd.appendChild(el('span', 'tag trap', g.qs.length + ' phiên bản' + (g.diff ? ' · Đổi đáp án qua các năm' : ' · Cùng đáp án')));
     box.appendChild(hd);
     box.appendChild(el('div', 'qstem', g.qs[0].stem));
+
     var dl = el('div', 'dup-list');
-    g.qs.forEach(function(q){
+    g.qs.forEach(function(q, vi){
       var item = el('div', 'dup-item');
-      var ansStr = q.ans.map(function(a){ return a + '. ' + optText(q, a); }).join(' | ');
-      item.appendChild(el('strong', null, '#' + q.id + ' [' + (q.de||[]).join(', ') + ']: '));
-      item.appendChild(document.createTextNode(ansStr));
+      var vh = el('div', 'dup-ver-head');
+      var stepTag = g.qs.length > 1 ? (vi === 0 ? '📌 Bản đầu: ' : '➡️ Đổi sang: ') : '';
+      vh.appendChild(el('strong', null, stepTag + (q.de||[]).join(', ') + ' (#' + q.id + ')'));
+      vh.appendChild(el('span', 'tag', 'Đáp án: ' + q.ans.join(', ')));
+      item.appendChild(vh);
+
+      var optsWrap = el('div', 'dup-opts');
+      q.opts.forEach(function(pair){
+        var ok = isRight(q, pair[0]);
+        optsWrap.appendChild(el('div', 'dup-opt' + (ok ? ' is-ans' : ''), (ok ? '✅ ' : '') + pair[0] + '. ' + pair[1]));
+      });
+      item.appendChild(optsWrap);
       dl.appendChild(item);
     });
     box.appendChild(dl);
+
     var tb = el('div', 'box tip'); tb.style.marginTop = '8px';
-    tb.textContent = '🛡️ ' + g.qs[0].meo.trap;
+    tb.textContent = '🛡️ Chốt nhanh: ' + g.qs[0].meo.trap;
     box.appendChild(tb);
     tlist.appendChild(box);
   });
 }
 $('onlyDiffTraps').addEventListener('change', renderTipsView);
+$('onlyRecentTraps').addEventListener('change', renderTipsView);
+$('onlyRecentConflicts').addEventListener('change', renderTipsView);
 
 // ---------- View 3: Wrong Answers Center ----------
 function buildWrongTopicSelect(){
