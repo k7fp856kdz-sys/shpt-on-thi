@@ -188,6 +188,8 @@ select:focus, input[type="search"]:focus, textarea:focus {
 .btn.primary:hover { background: var(--primary-hover); color: #fff; }
 .btn.tip-btn { background: var(--tip-bg); color: var(--tip-tx); border-color: var(--tip-bd); }
 .btn.danger { background: var(--bad-bg); color: var(--bad-tx); border-color: var(--bad-bd); }
+.btn.warn { background: var(--warn-bg); color: var(--warn-tx); border-color: var(--warn-bd); }
+.btn.warn:hover { filter: brightness(0.96); color: var(--warn-tx); border-color: var(--warn-bd); }
 .btn.sm { padding: 4px 10px; font-size: 0.79rem; border-radius: 7px; }
 
 /* Question Card */
@@ -1345,7 +1347,7 @@ function renderCard(q, optsCfg){
     }
 
     if (!picked) {
-      var skipBtn = el('button', 'btn sm danger', '🤷 Không biết đáp án');
+      var skipBtn = el('button', 'btn sm warn', '🤷 Không biết đáp án');
       skipBtn.addEventListener('click', function(){
         if (optsCfg.onPick) {
           optsCfg.onPick('__SKIP__');
