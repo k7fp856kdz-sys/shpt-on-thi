@@ -270,6 +270,12 @@ select:focus, input[type="search"]:focus, textarea:focus {
 .box.pick {
   background: var(--ok-bg); border-left-color: var(--ok-bd); color: var(--ok-tx);
 }
+.box.future-trap {
+  background: #f5f3ff; border-left-color: #7c3aed; color: #4c1d95;
+}
+[data-theme="dark"] .box.future-trap {
+  background: #2e1065; border-left-color: #a78bfa; color: #ede9fe;
+}
 .qfoot {
   margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
 }
@@ -541,6 +547,7 @@ select:focus, input[type="search"]:focus, textarea:focus {
           <option value="right">Làm đúng ✅</option>
           <option value="flag">Đã đánh dấu ⭐</option>
           <option value="dup">Có bẫy câu trùng 🔄</option>
+          <option value="ftrap">Có cảnh báo bẫy mới 🔮</option>
           <option value="note">Có lưu ý đề ⚠️</option>
           <option value="ext">Kiến thức ngoài bài 📚</option>
         </select>
@@ -578,6 +585,12 @@ select:focus, input[type="search"]:focus, textarea:focus {
       <div id="tipTopicFilter" class="chips"></div>
     </div>
     <div id="tipsGrid" class="grid-2" style="margin-bottom:18px;"></div>
+
+    <div class="panel">
+      <h2>🎯 Giải mã 7 kiểu bẫy kinh điển của Bộ môn &amp; Ý dễ bị bẫy mới (<span id="deptTrapCount">7</span> kiểu)</h2>
+      <p class="muted">Rút trực tiếp từ quy luật xào đề <strong>2022–11/2026</strong>: nhận diện nhanh chiêu gài bẫy quen tay của bộ môn và các biến thể rất dễ xuất hiện trong kỳ thi <strong>17/01/2027</strong>.</p>
+    </div>
+    <div id="deptTrapsGrid" class="grid-2" style="margin-bottom:18px;"></div>
 
     <div class="panel">
       <h2>⚖️ Câu mâu thuẫn / lỗi đề gốc &amp; Đề xuất chọn đáp án (<span id="conflictCount">0</span> câu)</h2>
@@ -1096,6 +1109,46 @@ function buildTopicChips(){
   });
 })();
 
+var FUTURE_TRAP_RULES = [
+  {bai:1, re:/okazaki|ligase|helicase|primase|topoisomerase|\bpol\b|polymerase|nhan doi/, msg:'Bộ môn hay tráo tên 5 enzym nhân đôi (Helicase tách mạch, Topoisomerase giảm căng xoắn, Primase tạo ARN mồi, DNA pol tổng hợp 5′→3′, Ligase nối Okazaki) hoặc đổi câu thành "chọn câu SAI".'},
+  {bai:1, re:/phosphodiester|hydro|nucleosid|nucleotid|purin|pyrimidin|duong|ribose|deoxyribose/, msg:'Hay bẫy tráo: liên kết TRONG 1 mạch (phosphodiester) ↔ GIỮA 2 mạch (hydro: A=T có 2, G≡C có 3); Nucleosid (chưa có phosphat) ↔ Nucleotid (có phosphat); Purin (A,G) ↔ Pyrimidin (C,T,U).'},
+  {bai:1, re:/marn|tarn|rarn|snarn|phien ma|dich ma|codon|anticodon|intron|exon|splicing|cat noi|mach khuon|3.*5|5.*3/, msg:'Hay bẫy đảo chiều mạch khuôn (3′→5′) ↔ chiều tổng hợp mARN (5′→3′), đổi U↔T khi đọc trình tự mARN, hoặc tráo chức năng tARN (mang aa & anticodon) ↔ snARN (cắt nối intron–exon).'},
+  {bai:2, re:/ivs|hgvs|c\.\d|p\.[a-z]|intron|ghep noi|dong nghia|lmna|progeria/, msg:'Hay bẫy dấu HGVS: "+" là ĐẦU intron (IVS1+1), "−" là CUỐI intron (IVS2−1); hoặc bẫy "đột biến đồng nghĩa / ở intron KHÔNG gây bệnh" (sai: LMNA c.1824C>T và đột biến intron ghép nối sai vẫn gây bệnh).'},
+  {bai:2, re:/thalassemia|hba|hbb|alpha|beta/, msg:'Hay bẫy tráo Alpha vs Beta-Thalassemia: Alpha (HBA) chủ yếu MẤT ĐOẠN LỚN (Gap-PCR/MLPA); Beta (HBB) chủ yếu ĐỘT BIẾN ĐIỂM (Sanger).'},
+  {bai:2, re:/vo nghia|sai nghia|lech khung|khung doc|mat nucleotide|them nucleotide|pho dot bien/, msg:'Hay xoay vòng 4 ý quen thuộc: vô nghĩa = stop codon (≠ sai nghĩa); mất/thêm bội số 3 nu VẪN bảo tồn khung đọc; exon > intron; phổ đột biến VN KHÁC châu Âu — đọc kỹ từng chữ "luôn / không thể / giống nhau".'},
+  {bai:2, re:/somatic|sinh duong|germline|dong mam|wilson|atp7b|hong cau|tieu cau|mau mau|lay dna/, msg:'Hay đổi tên cặp bệnh ung thư (đột biến somatic → chọn phương án CẢ 2 đều là ung thư) hoặc gài bệnh di truyền dòng mầm (Wilson ATP7B, Thalassemia, tăng cholesterol GĐ); tế bào KHÔNG lấy được DNA nhân = hồng cầu trưởng thành / tiểu cầu.'},
+  {bai:3, re:/cyp2c19|clopidogrel|omeprazole|rabeprazole|esomeprazole|ppi|bom proton/, msg:'Hay co giãn danh sách alen: Clopidogrel có *17 (hoặc *1/*17) → chọn *17, không có *17 → chọn *1/*1; Omeprazole ức chế toan tốt nhất ở *2/*3 (chậm); PPI ít qua CYP2C19 nhất = Rabeprazole; alen phổ biến nhất VN = *1.'},
+  {bai:3, re:/hla|carbamazepine|allopurinol|abacavir|khang giap|bach cau hat|sjs|ten/, msg:'Hay tráo bộ tứ HLA–thuốc: Carbamazepine = B*15:02 & A*31:01 (cẩn thận lỗi "B, C đúng" có thể sửa thành "A, C đúng"!), Allopurinol = B*58:01, Abacavir = B*57:01, Kháng giáp = B*38:02 (có thể kèm B*27:05).'},
+  {bai:3, re:/benh chung|case.control|doan he|snp|muc tieu|pharmacogen/, msg:'Hay rút gọn câu "A và B đúng / Tất cả đều đúng" thành chỉ 1 ý đúng bằng cách đảo 3 ý kia thành ngược nghĩa (như Đề 11/2026). Thiết kế nghiên cứu PGx điển hình = Bệnh chứng (case-control).'},
+  {bai:4, re:/iscn|ins\(|der\(|idic\(|inv\(|del\(|dup\(|t\(|rob\(|chuyen vi|chen doan|dao doan|dong nst|to hop gen/, msg:'Hay bẫy ký hiệu ISCN: ins(A;B) là chèn TỪ B VÀO A; der(X) tâm ở NST X và KHÔNG cân bằng; mất đoạn KẼ tạo tổ hợp gen ≠ mất đoạn PHẦN NHÁNH không tạo (#4.8).'},
+  {bai:4, re:/down|crya1|dyrk|col6a1|sod1|\btam\b|klinefelter|xist|gtpbp6/, msg:'Hay đổi triệu chứng Down (CRYA1 = đục thủy tinh thể, DYRK = chậm PT tâm thần, COL6A1 = tim, TAM tự hết trong 3 tháng) hoặc đảo từ Klinefelter (XIST TĂNG, GTPBP6 tương quan NGHỊCH với ngôn ngữ).'},
+  {bai:4, re:/dong te bao|nuoi cay|tpa|ebv|lps|nhuom bang|bang r|bang g|benh pham|ky giua|metaphase/, msg:'Hay bẫy tráo con số dòng tế bào (cấu trúc ≥ 2 TB ↔ số lượng ≥ 3 TB), chất kích thích lympho B/CLL (TPA, EBV, LPS), băng R = muối nóng + Giemsa, hoặc chèn mẫu chết (tóc, móng tay, block nến) vào bệnh phẩm nuôi cấy.'},
+  {bai:5, re:/imatinib|bcr|abl|cml|major|minor|micro|fish|array cgh|aso.pcr|ngs|sanger/, msg:'Kháng imatinib là ĐỘT BIẾN ĐIỂM (>100 kiểu): KHÔNG dùng FISH / array CGH; nếu đặt NGS cạnh ASO-PCR trong câu Chọn câu ĐÚNG → chọn NGS độ nhạy cao; FISH CML KHÔNG phân biệt major/minor (phải dùng RT-PCR).'},
+  {bai:5, re:/\ball\b|bach cau cap dong lympho|\baml\b|bach cau cap dong tuy|\bcll\b|tien luong|da boi|thieu boi|del\(13q\)|del\(17p\)/, msg:'Hay tráo dấu ấn tiên lượng giữa ALL (tốt: đa bội 51–67, t(12;21)), AML (tốt: t(8;21), t(15;17), inv(16)/t(16;16)) và CLL (tốt: del(13q); TB: Trisomy 12; xấu: del(17p)/del(11q)) — hoặc bỏ chữ NGOẠI TRỪ để đảo câu hỏi!'},
+  {bai:5, re:/lymphoma|double.hit|myc|bcl2|bcl6|igh|alk|tcra|tcrb|ccnd1/, msg:'Hay tráo dấu ấn Lymphoma B (14q32 IGH, BCL2, BCL6, MYC, CCND1) ↔ Lymphoma T (2p23 ALK, 14q11.2 TCRA, 7q34 TCRB). Double-hit ưu tiên chọn MYC + BCL2 (chuẩn cả WHO 2016 & 2022).'},
+  {bai:5, re:/jak2|calr|mpl|da hong cau|\bpv\b|leiden|huyet khoi|proc|pros1|mpn/, msg:'Đa hồng cầu nguyên phát (PV) chỉ chọn JAK2 V617F / JAK2 exon 12 (bẫy chèn CALR, MPL). Huyết khối TM sâu ở VN là PROC/PROS1, rất hiếm V Leiden (bẫy "5% BN da trắng" — 5% là dân số chung!).'},
+  {bai:6, re:/gell|coombs|type i\b|type iv|typ i\b|typ iv|ige|mast|il-4|il-5|il-13|\bbat\b|\bltt\b|man cam|sensitization|flow cytometry/, msg:'Hay tráo Type I (sớm: IgE + mast + IL-4/5/13; xét nghiệm IgE đặc hiệu, lẩy da, BAT) ↔ Type IV (muộn: TB T + đại thực bào; xét nghiệm LTT); mẫn cảm = có IgE nhưng CHƯA có triệu chứng lâm sàng.'},
+  {bai:7, re:/brca|parp|lynch|hnpcc|mlh1|msh2|msh6|pms2|rb1|de novo/, msg:'BRCA1/2: đột biến mầm trong máu là DỊ hợp tử (bẫy đồng hợp tử), có thể gặp cả germline & somatic, chỉ định ức chế PARP. Lynch có thể viết 2 gen (MLH1, MSH2) hoặc đủ 4 gen (+ MSH6, PMS2). De novo hay gặp nhất = RB1.'},
+  {bai:7, re:/kras|tp53|p53|cetuximab|gist|kit|pdgfra|egfr|alk|ros1|braf|ung thu phoi|giai phau benh/, msg:'KRAS = thêm chức năng codon 12/13 → kháng cetuximab; TP53 = mất chức năng exon 5–8 (giảm apoptosis). UT phổi driver có thể liệt kê 2–5 gen (EGFR, ALK, ROS1, KRAS, BRAF). "SHPT thay thế giải phẫu bệnh" luôn SAI dù đổi tên ung thư nào!'},
+  {bai:8, re:/\bct\b|chu ky|nguong|real.time|pcr|primer|moi|denaturation|annealing|extension|chung am|negative control|preanalytical|truoc phan tich/, msg:'Hay bẫy: Ct THẤP = lượng gen đích ban đầu CAO (Ct ≠ copies/mL ≠ mức độ nặng); chứng âm = phát hiện nhiễm bẩn; tiền phân tích = lấy & vận chuyển mẫu; PCR cần 1 CẶP mồi (không phải 1 mồi).'},
+  {bai:8, re:/detected|not detected|maldi|tof|hiv|rna|fingerprinting|genomics|khang thuoc|\bmic\b/, msg:'Hay bẫy: "Detected" chưa chứng minh vi sinh vật CÒN SỐNG; "Not detected" chỉ loại trừ trong phạm vi panel; MALDI-TOF MS là khối phổ PROTEIN (không phải DNA/16S/MIC); định lượng HIV đích là RNA.'},
+  {bai:9, re:/suy giap|duox2|doux2|\btg\b|\btpo\b|de khang hormone giap|ft3|ft4|tsh|hormone|dieu hoa nguoc/, msg:'Suy giáp bẩm sinh nhớ bộ 3 DUOX2–TG–TPO (cẩn thận bẫy gài CYP21A2, SMN1, BRCA1 hoặc thiếu chữ NGOẠI TRỪ như #9.16). Phân loại hormone: đọc kỹ 3 ý vì Đề 11/2026 đã bỏ "Tất cả đều đúng" chỉ giữ "Cấu trúc hóa học". Đề kháng hormone giáp: TĂNG cả FT3, FT4, TSH.'},
+  {bai:9, re:/dai thao duong|dtd|mody|prs|polygenic|parkinson|mlpa|duchenne|cmt|charcot/, msg:'ĐTĐ phổ biến giảm dần: Típ 2 → Típ 1 (HLA lớp II) → MODY; PRS dùng cho ĐTĐ típ 2 (đa gen phức tạp). Parkinson & CMT ưu tiên bảng gen mục tiêu (panel); MLPA giá trị nhất cho Loạn dưỡng cơ Duchenne (DMD).'}
+];
+
+function getFutureTrap(q){
+  if (!q || !q._isRecent) return null;
+  if (q._ftrap !== undefined) return q._ftrap;
+  var txt = q._fold || '';
+  var found = null;
+  for (var i = 0; i < FUTURE_TRAP_RULES.length; i++){
+    var r = FUTURE_TRAP_RULES[i];
+    if (r.bai === q.bai && r.re.test(txt)) { found = r.msg; break; }
+  }
+  q._ftrap = found;
+  return found;
+}
+
 function getFiltered(){
   var f = fold(state.q.trim());
   var arr = DATA.filter(function(q){
@@ -1109,6 +1162,7 @@ function getFiltered(){
     if (state.status === 'right' && !(picked && isRight(q, picked))) return false;
     if (state.status === 'flag' && !store.flag[q.id]) return false;
     if (state.status === 'dup' && !DUP_MAP[q.id]) return false;
+    if (state.status === 'ftrap' && !getFutureTrap(q)) return false;
     if (state.status === 'note' && !q.note) return false;
     if (state.status === 'ext' && !q.ext) return false;
     if (f && q._fold.indexOf(f) < 0) return false;
@@ -1266,6 +1320,13 @@ function renderCard(q, optsCfg){
       });
       trb.appendChild(dl);
       dbox.appendChild(trb);
+    }
+    var ftrap = getFutureTrap(q);
+    if (ftrap) {
+      var ftb = el('div', 'box future-trap');
+      ftb.appendChild(el('div', 'box-title', '🔮 Bộ môn có thể bẫy thêm (Thi 17/01/2027)'));
+      ftb.appendChild(el('div', null, ftrap));
+      dbox.appendChild(ftb);
     }
   }
   card.appendChild(dbox);
@@ -1497,6 +1558,99 @@ function renderTipsView(){
     c.items.forEach(function(it){ ul.appendChild(el('li', null, it)); });
     card.appendChild(ul);
     grid.appendChild(card);
+  });
+
+  // Render Department Trap Patterns & Future Predictions
+  var DEPT_TRAPS = [
+    {
+      title:'1. Đảo đúng 1 cặp từ trái nghĩa',
+      bais:[1,2,4,7,8,9],
+      seen:[
+        'Klinefelter: GTPBP6 tương quan NGHỊCH (bẫy thành thuận); XIST TĂNG biểu hiện (bẫy thành giảm).',
+        'Ung thư: P53 MẤT chức năng (bẫy thêm chức năng); KRAS THÊM chức năng; BRCA1 mầm trong máu là DỊ hợp tử (bẫy đồng hợp tử).',
+        'Đột biến & NST: mất đoạn kẽ ↔ mất đoạn phần nhánh (#4.8); exon nhiều hơn intron (#2.1/#2.42); mất nu có thể bảo tồn khung đọc ↔ luôn lệch khung.',
+        'Real-time PCR: Ct THẤP = lượng gen đích ban đầu CAO (bẫy Ct cao = tải lượng cao / bệnh nặng).'
+      ],
+      watch:'Cảnh giác khi đề đổi: điều hòa ngược ÂM tính ↔ dương tính (Nội tiết); lai đoạn dò phát hiện TRỰC tiếp ↔ gián tiếp (Nhiễm trùng); dấu "+" đầu intron ↔ dấu "−" cuối intron (IVS1+1 vs IVS2−1); mạch khuôn 3′→5′ ↔ tổng hợp 5′→3′.'
+    },
+    {
+      title:'2. Tráo 1 gen "lạ" từ bài khác vào câu NGOẠI TRỪ',
+      bais:[2,5,7,9],
+      seen:[
+        'Suy giáp bẩm sinh (DUOX2, TG, TPO): Đề 2023–2024 gài BRCA1 (Bài 7), Đề 11/2025 đổi sang SMN1 (teo cơ tủy), Đề 11/2026 đổi sang TP53, HLA, APC.',
+        'Đột biến sinh dưỡng (somatic): trộn 1 bệnh ung thư + 1 bệnh di truyền dòng mầm (Wilson, Thalassemia, tăng cholesterol gia đình, huyết khối TM sâu).'
+      ],
+      watch:'Rất dễ gài CYP21A2 (tăng sản thượng thận bẩm sinh — cùng Bài 9 Nội tiết nên cực dễ nhầm!) hoặc RET/MEN1 vào câu suy giáp bẩm sinh; gài CALR/MPL vào câu Đa hồng cầu nguyên phát (PV chỉ có JAK2 V617F & JAK2 exon 12); gài F5 Leiden vào huyết khối TM sâu người Việt (VN là PROC/PROS1).'
+    },
+    {
+      title:'3. Co giãn danh sách gen/alen theo năm (bẫy trí nhớ cũ)',
+      bais:[3,7],
+      seen:[
+        'Clopidogrel: có *17 (hoặc *1/*17) → chọn *17; năm khác bỏ *17 (chỉ còn *1/*1, *1/*2, *1/*3, *2/*3) → chọn *1/*1.',
+        'Ung thư phổi: tăng dần từ EGFR, BRAF (2024) → ALK, EGFR, BRAF (04/2025) → EGFR, ALK, ROS1, BRAF (11/2025) → thêm KRAS (11/2026).',
+        'Hội chứng Lynch: MLH1, MSH2 (2022–2023) → mở rộng đủ 4 gen MLH1, MSH2, MSH6, PMS2 (2024–2025).'
+      ],
+      watch:'Carbamazepine (#3.11) rất có thể sửa lỗi in đáp án D từ "B, C đúng" thành "A, C đúng" (HLA-B*15:02 + HLA-A*31:01) → nhớ đọc kỹ D trước khi khoanh A! Kháng giáp tổng hợp có thể đưa lại HLA-B*27:05 đi kèm HLA-B*38:02 (chọn Cả A và B).'
+    },
+    {
+      title:'4. Rút gọn câu "Tất cả đều đúng" thành chỉ 1 ý đúng',
+      bais:[3,4,9],
+      seen:[
+        'Phân loại hormone (#9.8 → #9.15): 2022–2025 chọn "Tất cả đều đúng" (vị trí, cơ chế, cấu trúc hóa học); sang 11/2026 thay 3 ý kia thành đồng phân/nhiệt độ sôi/trọng lượng phân tử → chỉ còn "Cấu trúc hóa học".',
+        'Mục tiêu PGx (#3.28 → #3.17): 05/2022 chọn "A và B đúng"; sang 11/2026 đảo 3 ý thành ngược nghĩa → chỉ còn "Tối đa hóa hiệu quả điều trị".'
+      ],
+      watch:'Bất kỳ câu nào trước đây bạn quen tay khoanh "Tất cả đều đúng" (suy giáp bẩm sinh, phân loại hormone, mục tiêu PGx, bệnh phẩm nuôi cấy NST, vai trò hóa mô miễn dịch) → vào phòng thi BẮT BUỘC đọc hết cả A, B, C xem thầy có đổi 2 ý thành nhiễu hay chưa.'
+    },
+    {
+      title:'5. Gài kỹ thuật "nghe na ná" nhưng sai bản chất',
+      bais:[2,5,6,8,9],
+      seen:[
+        'Kháng imatinib (đột biến điểm): bẫy FISH (2022) → đổi sang array CGH (2023–2025) → đổi sang Sanger độ nhạy cao / ASO-PCR vs NGS (11/2026).',
+        'MALDI-TOF MS: bẫy "phân tích DNA / 16S rRNA / làm MIC" (thực chất là khối phổ PROTEIN đối chiếu CSDL).'
+      ],
+      watch:'Dễ bẫy thêm: FISH trong CML KHÔNG phân biệt được major/minor và KHÔNG theo dõi đáp ứng phân tử sâu (phải dùng RT-PCR); Alpha-Thalassemia chủ yếu mất đoạn lớn (Gap-PCR/MLPA) còn Beta-Thalassemia chủ yếu đột biến điểm (Sanger); định lượng HIV đích là RNA (không phải DNA); Dị ứng Type I dùng IgE/test lẩy da/BAT, Type IV dùng LTT.'
+    },
+    {
+      title:'6. Tráo chéo tiên lượng & chuyển vị giữa các bệnh huyết học',
+      bais:[5],
+      seen:[
+        'ALL tiên lượng xấu, NGOẠI TRỪ: năm chọn Đa bội (51–67 NST), năm đổi sang t(12;21)(p13;q22).',
+        'AML không thuộc tiên lượng xấu: năm chọn inv(16)(p13.1q22), năm đổi sang t(16;16)(p13.1;q22).'
+      ],
+      watch:'Cực dễ tráo t(12;21) (ALL) sang câu AML, hoặc bỏ chữ "NGOẠI TRỪ" để đổi hẳn thành hỏi nhóm tiên lượng TỐT/XẤU! Nhớ chắc 3 nhóm: ALL tốt = đa bội (51–67) & t(12;21); AML tốt = t(8;21), t(15;17), inv(16)/t(16;16); CLL tốt = del(13q), trung bình = Trisomy 12, xấu = del(17p)/TP53 & del(11q)/ATM. Lymphoma B = IGH/BCL2/BCL6/MYC/CCND1; Lymphoma T = ALK/TCRA/TCRB.'
+    },
+    {
+      title:'7. Bẫy con số nhỏ & mệnh đề khẳng định tuyệt đối',
+      bais:[4,5,7,8],
+      seen:[
+        'SHPT thay thế giải phẫu bệnh: 05/2022 ghi "ung thư gan", 12/2022 đổi thành "ung thư phổi tế bào nhỏ" — đổi tên ung thư nào cũng SAI.',
+        'Yếu tố V Leiden: bẫy "5% bệnh nhân da trắng" (5% là DÂN SỐ CHUNG châu Âu, còn ở bệnh nhân huyết khối là ~20%) và "10–20% người Việt Nam" (VN rất hiếm).'
+      ],
+      watch:'Hay bẫy tráo con số: xác định dòng bất thường NST = cấu trúc ≥ 2 tế bào, số lượng ≥ 3 tế bào (dễ tráo 2 ↔ 3); TAM ở hội chứng Down tự hết trong 3 tháng (hay bẫy 6/9/12 tháng); PCR "Detected" KHÔNG chứng minh vi sinh vật còn sống; "Not detected" chỉ loại trừ trong phạm vi panel.'
+    }
+  ];
+
+  var dtItems = DEPT_TRAPS.filter(function(item){
+    return state.tipTopic === 'all' || item.bais.indexOf(state.tipTopic) >= 0;
+  });
+  $('deptTrapCount').textContent = String(dtItems.length);
+  var dtGrid = $('deptTrapsGrid'); dtGrid.textContent = '';
+  dtItems.forEach(function(item){
+    var card = el('div', 'tip-card');
+    card.appendChild(el('h3', null, item.title));
+    var tags = el('div', 'qhead');
+    tags.style.marginBottom = '6px';
+    item.bais.forEach(function(b){ tags.appendChild(el('span', 'tag', 'Bài ' + b)); });
+    card.appendChild(tags);
+    var ul = el('ul');
+    item.seen.forEach(function(s){ ul.appendChild(el('li', null, s)); });
+    card.appendChild(ul);
+    var w = el('div', 'box trap');
+    w.style.marginTop = '8px';
+    w.appendChild(el('div', 'box-title', '🔮 Ý bộ môn dễ bẫy thêm (cần lưu ý)'));
+    w.appendChild(el('div', null, item.watch));
+    card.appendChild(w);
+    dtGrid.appendChild(card);
   });
 
   // Render Conflicts & Recommendations
