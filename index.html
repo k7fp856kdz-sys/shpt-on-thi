@@ -248,15 +248,10 @@ select:focus, input[type="search"]:focus, textarea:focus {
 .box-title { font-weight: 700; font-size: 0.83rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
 .tip-cue { font-weight: 600; margin-bottom: 4px; }
 .tip-key-line {
-  font-size: 0.93rem; font-weight: 800; color: #dc2626;
-  background: rgba(239, 68, 68, 0.09); border: 1px solid rgba(239, 68, 68, 0.28);
-  border-radius: 7px; padding: 5px 9px; margin-bottom: 6px; line-height: 1.4;
+  font-size: 0.87rem; font-weight: 400; color: #dc2626;
+  margin-bottom: 4px; line-height: 1.45;
 }
-[data-theme="dark"] .tip-key-line {
-  color: #f87171; background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.35);
-}
-.key-red { color: #dc2626; font-weight: 800; }
-[data-theme="dark"] .key-red { color: #f87171; }
+[data-theme="dark"] .tip-key-line { color: #f87171; }
 .tip-guard { font-size: 0.84rem; opacity: 0.94; }
 .cite-list { margin: 6px 0 0; padding-left: 16px; font-size: 0.81rem; color: var(--muted); }
 .dup-list { margin-top: 8px; display: grid; gap: 6px; }
@@ -1329,13 +1324,14 @@ function extractShortKey(q){
   var words = st.split(/\s+/);
   if (words.length > 6) st = words.slice(0, 6).join(' ') + '…';
 
-  var prefix = isNeg ? '🔑 KEY (SAI/NGOẠI TRỪ): ' : '🔑 KEY NHANH: ';
+  var prefix = isNeg ? '🔑 (SAI/NGOẠI TRỪ) ' : '🔑 ';
   return prefix + (st ? (st + ' → ') : '') + ansKey;
 }
 
 function buildTipBox(q){
   var tb = el('div', 'box tip');
   tb.appendChild(el('div', 'box-title', '⚡ Mẹo đánh nhanh vào thi (câu #' + q.id + ')'));
+  tb.appendChild(el('div', 'tip-cue', '🎯 ' + q.meo.cue));
   tb.appendChild(el('div', 'tip-key-line', extractShortKey(q)));
   tb.appendChild(el('div', 'tip-guard', '🛡️ Tránh nhầm: ' + q.meo.trap));
   return tb;
@@ -1843,28 +1839,12 @@ function renderTipsView(){
     fbox.appendChild(b);
   });
 
-  var KEY_RE = /(KHÔNG|TĂNG|GIẢM|SAI|HLA-[AB]\*\d+:\d+|[AB]\*\d+:\d+|\*17|\*2\/\*3|\*1\b|IVS\d[+−-]\d|5′→3′|3′→5′|≥\s*[23]\s*tế bào|del\(\d+[pq]\)|inv\(\d+\)|t\(\d+;\d+\)|JAK2\s*V617F|JAK2\s*exon\s*12|DUOX2|TPO|\bTG\b|CRYA1|DYRK|XIST|BRCA1\/2|MLH1|MSH2|MSH6|PMS2|RB1|KRAS|TP53|KIT|PDGFRA|EGFR|ALK|ROS1|BRAF|MALDI-TOF\s*MS|Ct\s*thấp|\bLTT\b|\bBAT\b|\bNGS\b|\bPRS\b|Helicase|Topoisomerase|Primase|Ligase|Phosphodiester|Rabeprazole|PROC|PROS1|ATP7B|LMNA)/g;
-  function appendHighlighted(node, text){
-    var last = 0, m;
-    KEY_RE.lastIndex = 0;
-    while ((m = KEY_RE.exec(text)) !== null) {
-      if (m.index > last) node.appendChild(document.createTextNode(text.slice(last, m.index)));
-      node.appendChild(el('span', 'key-red', m[0]));
-      last = m.index + m[0].length;
-    }
-    if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
-  }
-
   var grid = $('tipsGrid'); grid.textContent = '';
   CHEATSHEET.filter(function(c){ return state.tipTopic === 'all' || c.bai === state.tipTopic; }).forEach(function(c){
     var card = el('div', 'tip-card');
     card.appendChild(el('h3', null, c.title));
     var ul = el('ul');
-    c.items.forEach(function(it){
-      var li = el('li');
-      appendHighlighted(li, it);
-      ul.appendChild(li);
-    });
+    c.items.forEach(function(it){ ul.appendChild(el('li', null, it)); });
     card.appendChild(ul);
     grid.appendChild(card);
   });
