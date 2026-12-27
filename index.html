@@ -278,6 +278,36 @@ select:focus, input[type="search"]:focus, textarea:focus {
 [data-theme="dark"] .box.future-trap {
   background: #2e1065; border-left-color: #a78bfa; color: #ede9fe;
 }
+.box.wrong-opts {
+  background: var(--card-2); border-left-color: #64748b; color: var(--text);
+}
+.wo-list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.wo-item { font-size: 0.83rem; line-height: 1.45; }
+.wo-item strong { color: var(--bad-tx); }
+.wo-item.is-true strong { color: var(--ok-tx); }
+
+.display-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 8px 10px; margin-bottom: 12px;
+  box-shadow: var(--shadow);
+}
+.display-bar-lbl { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-right: 2px; }
+.dtog {
+  border: 1px solid var(--border); background: var(--card-2); color: var(--muted);
+  padding: 4px 9px; border-radius: 999px; font-size: 0.77rem; font-weight: 600;
+  cursor: pointer; transition: all 0.12s;
+}
+.dtog:hover { border-color: var(--primary); color: var(--primary); }
+.dtog.on {
+  background: var(--primary-soft); border-color: var(--primary); color: var(--primary-text);
+}
+
+body.hide-tip .detail-box .box.tip { display: none !important; }
+body.hide-wrong-opts .detail-box .box.wrong-opts { display: none !important; }
+body.hide-note .detail-box .box.warn { display: none !important; }
+body.hide-dup .detail-box .box.trap { display: none !important; }
+body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
 .qfoot {
   margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
 }
@@ -604,6 +634,19 @@ select:focus, input[type="search"]:focus, textarea:focus {
     </div>
     <div id="progress" class="progress"></div>
   </section>
+
+  <!-- Display Control Toolbar (Practice & Wrong Review) -->
+  <div id="displayBar" class="display-bar" role="region" aria-label="Tùy chọn hiển thị giải thích và bẫy">
+    <span class="display-bar-lbl">🎛️ Hiện/Ẩn:</span>
+    <button type="button" class="dtog on" data-pref="wrongOpts">❌ Đáp án còn lại</button>
+    <button type="button" class="dtog on" data-pref="tip">⚡ Mẹo nhanh</button>
+    <button type="button" class="dtog on" data-pref="note">⚠️ Lưu ý đề</button>
+    <button type="button" class="dtog" data-pref="dup">🔄 Bẫy trùng</button>
+    <button type="button" class="dtog" data-pref="ftrap">🔮 Bẫy mới</button>
+    <div class="spacer"></div>
+    <button type="button" id="hideTrapsBtn" class="btn sm">🧘 Ẩn hết bẫy</button>
+    <button type="button" id="showAllBoxesBtn" class="btn sm">👁️ Hiện hết</button>
+  </div>
 
   <!-- VIEW 1: PRACTICE -->
   <section id="practiceView">
@@ -982,6 +1025,9 @@ function ensureStudy(){
   if (!store.study.bestStreak) store.study.bestStreak = 0;
   if (store.study.collapsed === undefined) store.study.collapsed = null;
   if (!Array.isArray(store.study.examHistory)) store.study.examHistory = [];
+  if (!store.study.prefs || typeof store.study.prefs !== 'object') {
+    store.study.prefs = {wrongOpts:true, tip:true, note:true, dup:false, ftrap:false};
+  }
 }
 
 function loadLS(){
@@ -1043,6 +1089,7 @@ function save(){
             if (g.result.study && typeof g.result.study === 'object') store.study = g.result.study;
             ensureStudy();
             applyTheme();
+            if (typeof applyDisplayPrefs === 'function') applyDisplayPrefs();
             updateWrongBadge();
             refresh(false);
             if (typeof renderStudyDock === 'function') renderStudyDock();
@@ -1264,6 +1311,142 @@ function buildTipBox(q){
   return tb;
 }
 
+// ---------- Remaining Options Explanation Builder ----------
+var TERM_GLOSSARY = [
+  [/\bprimase\b/, 'Primase có vai trò tổng hợp đoạn ARN mồi (primer) để bắt đầu nhân đôi ADN.'],
+  [/\bhelicase\b/, 'Helicase phá liên kết hydro để tách 2 mạch ADN kép tại chạc ba tái bản.'],
+  [/\btopoisomerase\b|gyrase/, 'Topoisomerase cắt tạm và nối lại mạch để giảm sức căng xoắn dương phía trước chạc ba.'],
+  [/\bligase\b/, 'ADN ligase tạo liên kết phosphodiester nối các đoạn Okazaki thành mạch liên tục (không tham gia dịch mã).'],
+  [/adn polymerase|dna polymerase/, 'ADN polymerase tổng hợp mạch ADN mới theo chiều 5′→3′ và sửa sai.'],
+  [/\bmarn\b|\bmrna\b/, 'mARN mang thông tin di truyền từ ADN ra ribosome làm khuôn dịch mã.'],
+  [/\btarn\b|\btrna\b/, 'tARN mang trực tiếp acid amin và mang bộ ba đối mã (anticodon) khớp codon trên mARN.'],
+  [/\brarn\b|\brrna\b/, 'rARN là thành phần cấu trúc chính của ribosome, xúc tác tạo liên kết peptide.'],
+  [/\bsnarn\b|\bsnrna\b|arn nhan nho/, 'snARN (ARN nhân nhỏ) tham gia cắt intron, nối exon (splicing) của pre-mARN.'],
+  [/\bpha g1\b|\bpha g2\b|\bpha s\b/, 'G1, S (nhân đôi ADN), G2 thuộc kỳ trung gian (interphase); chỉ pha M mới phân chia thành 2 tế bào con.'],
+  [/\bpha m\b|mitosis/, 'Pha M là giai đoạn phân bào (từ 1 tế bào chia thành 2 tế bào con).'],
+  [/tong hop protein|dich ma/, 'Tổng hợp protein là quá trình dịch mã (translation), diễn ra ở ribosome tại bào tương.'],
+  [/nhan doi adn|tai ban/, 'Nhân đôi ADN là quá trình tái bản (replication), diễn ra ở pha S trong nhân.'],
+  [/\bnucleosid\b/, 'Nucleosid chỉ gồm Base nitơ + Đường (chưa có nhóm phosphat); acid nucleic là polymer của nucleotid.'],
+  [/lien ket peptide/, 'Liên kết peptide nối các acid amin trong protein (không phải trong acid nucleic — acid nucleic dùng phosphodiester).'],
+  [/\bxanthine\b/, 'Xanthine là sản phẩm chuyển hóa purin, không phải base nitơ cấu tạo ADN/ARN.'],
+  [/\bura[cx]il\b/, 'Uracil (U) chỉ có trong ARN, không có trong ADN (ADN dùng Thymine).'],
+  [/\bthymin/, 'Thymine (T) chỉ có trong ADN, không có trong ARN (ARN dùng Uracil).'],
+  [/hla-b\*15:02/, 'HLA-B*15:02 liên quan phản ứng quá mẫn muộn nặng (SJS/TEN) do Carbamazepine.'],
+  [/hla-a\*31:01/, 'HLA-A*31:01 liên quan quá mẫn do Carbamazepine.'],
+  [/hla-b\*58:01/, 'HLA-B*58:01 liên quan phản ứng quá mẫn nặng (SCAR/SJS) do Allopurinol.'],
+  [/hla-b\*57:01/, 'HLA-B*57:01 liên quan phản ứng quá mẫn do Abacavir.'],
+  [/hla-b\*38:02/, 'HLA-B*38:02 liên quan giảm bạch cầu hạt do thuốc kháng giáp tổng hợp.'],
+  [/cyp2c19\*17/, 'CYP2C19*17 là alen tăng chức năng (chuyển hóa siêu nhanh) → hoạt hóa Clopidogrel mạnh nhất.'],
+  [/cyp2c19\*1\b/, 'CYP2C19*1 là alen bình thường (kiểu dại), phổ biến nhất ở người Việt Nam.'],
+  [/cyp2c19\*2|cyp2c19\*3/, 'CYP2C19*2 và *3 là alen giảm/mất chức năng → giảm hiệu quả Clopidogrel nhưng ức chế toan tốt với Omeprazole.'],
+  [/\bomeprazole\b/, 'Omeprazole chuyển hóa mạnh qua CYP2C19 (phụ thuộc CYP2C19 nhiều nhất trong nhóm PPI).'],
+  [/\brabeprazole\b/, 'Rabeprazole chuyển hóa chủ yếu không qua enzym nên ít phụ thuộc CYP2C19 nhất.'],
+  [/\bbrca1\b|\bbrca2\b/, 'BRCA1/2 là gen ức chế u liên quan ung thư vú, buồng trứng, tiền liệt tuyến, tụy (đích thuốc ức chế PARP).'],
+  [/\bmlh1\b|\bmsh2\b|\bmsh6\b|\bpms2\b/, 'MLH1, MSH2, MSH6, PMS2 là nhóm gen sửa chữa bắt cặp sai (MMR) gây hội chứng Lynch (HNPCC).'],
+  [/\bsmn1\b/, 'SMN1 là gen gây bệnh teo cơ tủy (SMA), không phải bệnh suy giáp hay ung thư.'],
+  [/\bcyp21a2\b/, 'CYP21A2 gây bệnh tăng sản thượng thận bẩm sinh (CAH), không gây suy giáp bẩm sinh.'],
+  [/\bduox2\b|\bdoux2\b|\btpo\b|\btg\b/, 'DUOX2, TPO, TG là 3 gen thường gây suy giáp bẩm sinh do rối loạn tổng hợp hormone giáp.'],
+  [/\btp53\b|\bp53\b/, 'TP53 là gen ức chế u (đột biến mất chức năng exon 5–8 làm giảm chết tế bào theo lập trình).'],
+  [/\bkras\b/, 'KRAS là gen sinh ung (đột biến điểm sai nghĩa codon 12, 13 → tăng chức năng → kháng cetuximab).'],
+  [/\brb1\b/, 'RB1 là gen gây u nguyên bào võng mạc (hay gặp đột biến de novo nhất).'],
+  [/\bapc\b/, 'APC là gen gây hội chứng đa polyp tuyến gia đình (FAP) ở đại trực tràng.'],
+  [/\bpten\b/, 'PTEN là gen ức chế u (hội chứng Cowden, ung thư nội mạc tử cung/vú/tuyến giáp).'],
+  [/\bkit\b|\bpdgfra\b/, 'KIT và PDGFRA là 2 gen đột biến đặc trưng trong u mô đệm đường tiêu hóa (GIST).'],
+  [/\bcalr\b|\bmpl\b/, 'CALR và MPL gặp trong tăng tiểu cầu nguyên phát (ET) và xơ tủy (PMF), KHÔNG gặp trong đa hồng cầu nguyên phát (PV).'],
+  [/\bjak2\b/, 'JAK2 (V617F / exon 12) là đột biến đặc trưng của đa hồng cầu nguyên phát (PV).'],
+  [/\bproc\b|\bpros1\b/, 'PROC và PROS1 là các gen hay gặp trong huyết khối tĩnh mạch sâu vô căn ở người Việt Nam.'],
+  [/leiden/, 'Yếu tố V Leiden phổ biến ở người châu Âu nhưng rất hiếm gặp ở người Việt Nam / châu Á.'],
+  [/\batp7b\b|wilson/, 'ATP7B gây bệnh Wilson (rối loạn chuyển hóa đồng — bệnh di truyền dòng mầm).'],
+  [/\bcrya1\b/, 'CRYA1 liên quan đục thủy tinh thể trong hội chứng Down.'],
+  [/\bdyrk\b/, 'DYRK liên quan chậm phát triển tâm thần trong hội chứng Down.'],
+  [/\bcol6a1\b/, 'COL6A1 liên quan khiếm khuyết tim bẩm sinh trong hội chứng Down.'],
+  [/\bsod1\b/, 'SOD1 liên quan lão hóa sớm và giảm miễn dịch trong hội chứng Down.'],
+  [/\bfish\b/, 'FISH lai huỳnh quang phát hiện chuyển vị/mất đoạn lớn NST; KHÔNG phát hiện đột biến điểm và KHÔNG phân biệt major/minor BCR-ABL.'],
+  [/array cgh/, 'Array CGH phát hiện mất/lặp đoạn bản sao NST (CNV), KHÔNG phát hiện đột biến điểm kháng imatinib.'],
+  [/\bmaldi\b/, 'MALDI-TOF MS định danh vi sinh vật bằng khối phổ PROTEIN (không phân tích DNA/16S/MIC).'],
+  [/\bmlpa\b/, 'MLPA chuyên phát hiện mất/lặp đoạn exon (rất có giá trị cho loạn dưỡng cơ Duchenne).'],
+  [/\bsanger\b/, 'Giải trình tự Sanger đọc trực tiếp đột biến điểm (VD: Beta-Thalassemia) nhưng độ nhạy thấp (~15–20%) so với NGS.'],
+  [/\bngs\b|the he moi/, 'NGS giải trình tự song song hàng loạt nhiều gen cùng lúc với độ nhạy cao (~1–3%).'],
+  [/\bltt\b/, 'LTT (Lymphocyte transformation test) đánh giá phản ứng quá mẫn muộn Type IV (tế bào T).'],
+  [/\bbat\b|lay da|\bige\b/, 'IgE đặc hiệu, test lẩy da và BAT đánh giá phản ứng quá mẫn nhanh Type I (IgE + tế bào mast).'],
+  [/flow cytometry/, 'Flow cytometry xác định số lượng và tình trạng hoạt hóa tế bào miễn dịch.'],
+  [/del\(13q\)/, 'del(13q) là dấu ấn tiên lượng TỐT trong CLL.'],
+  [/trisomy 12/, 'Trisomy 12 là dấu ấn tiên lượng TRUNG BÌNH trong CLL.'],
+  [/del\(17p\)|del\(11q\)/, 'del(17p) (TP53) và del(11q) (ATM) thuộc nhóm tiên lượng XẤU trong CLL.'],
+  [/t\(12;21\)|da boi/, 'Đa bội NST (51–67 NST) và t(12;21) thuộc nhóm tiên lượng TỐT trong ALL.'],
+  [/t\(4;11\)|thieu boi|iamp21|bcr-abl1-like/, 't(4;11), thiểu bội NST, iAMP21, BCR-ABL1-like thuộc nhóm tiên lượng XẤU trong ALL.'],
+  [/inv\(16\)|t\(16;16\)|t\(8;21\)|t\(15;17\)/, 't(8;21), t(15;17), inv(16)/t(16;16) thuộc nhóm tiên lượng TỐT trong AML.'],
+  [/inv\(3\)|monosomy 5|del\(5q\)|del\(7q\)|kmt2a/, 'inv(3)/t(3;3), monosomy 5/del(5q), del(7q), tái sắp xếp KMT2A thuộc nhóm tiên lượng XẤU trong AML.']
+];
+
+function explainOtherOption(q, L, txt, isNeg){
+  var giai = q.giai || '';
+  var fTxt = fold(txt);
+  var fGiai = fold(giai);
+
+  // 1. Check if q.giai explicitly explains this exact letter (e.g., "A sai...", "B sai:...")
+  var letterRe = new RegExp('(?:^|[.;\\n]\\s*)' + L + '\\s*(?:sai|dung)\\s*[:\\(—–-]?\\s*([^.;\\n]+)', 'i');
+  var mL = giai.match(letterRe);
+  if (mL && mL[0]) return mL[0].replace(/^[.;\s]+/, '').trim() + '.';
+
+  // 2. Meta options ("Tất cả đều đúng", "A và B đúng", etc.)
+  if (/tat ca.*dung|ca.*deu dung/.test(fTxt)) {
+    return isNeg ? 'Không phải câu sai duy nhất nên không chọn.' : 'Sai vì không phải tất cả các phương án trên đều đúng (chỉ có ' + q.ans.join(', ') + ' đúng).';
+  }
+  if (/^[a-e]\s*(va|,|&)\s*[a-e]|ca\s+[a-e]\s+va\s+[a-e]/.test(fTxt)) {
+    return isNeg ? 'Không phải ý sai cần tìm.' : 'Sai vì ít nhất một trong các phương án được ghép không đúng.';
+  }
+  if (/khong co phuong an|khong phuong phap nao|tat ca.*sai/.test(fTxt)) {
+    return 'Sai vì đã có phương án đúng là ' + q.ans.join(', ') + '.';
+  }
+
+  // 3. Match against SHPT glossary
+  for (var i = 0; i < TERM_GLOSSARY.length; i++) {
+    if (TERM_GLOSSARY[i][0].test(fTxt)) {
+      return isNeg ? ('Ý này ĐÚNG: ' + TERM_GLOSSARY[i][1]) : TERM_GLOSSARY[i][1];
+    }
+  }
+
+  // 4. Find a specific sentence in q.giai that mentions a key phrase from this option
+  if (giai) {
+    var sents = giai.split(/(?<=[.!?;])\s+/);
+    var words = fTxt.split(/[^a-z0-9*+-]+/).filter(function(w){ return w.length >= 4 && !/^(trong|nhung|duoc|khong|phai|cung|nhieu|thuong|benh|nhan|chua|trinh|chuyen|tuong|quan|dung|theo|thanh|phan|loai|hoac|nhom|cach)$/.test(w); });
+    for (var sIdx = 0; sIdx < sents.length; sIdx++) {
+      var fs = fold(sents[sIdx]);
+      for (var wIdx = 0; wIdx < words.length; wIdx++) {
+        if (fs.indexOf(words[wIdx]) >= 0 && sents[sIdx].length <= 210) {
+          return (isNeg ? 'Ý này ĐÚNG — ' : '') + sents[sIdx].trim();
+        }
+      }
+    }
+  }
+
+  // 5. Clean concise fallback
+  if (isNeg) {
+    return 'Là phát biểu/đặc điểm ĐÚNG theo bài giảng nên không chọn (đề yêu cầu tìm ý sai / ngoại trừ).';
+  }
+  return 'Không đúng với yêu cầu câu hỏi — đáp án chuẩn là ' + q.ans.map(function(a){ return a + ' (' + optText(q, a) + ')'; }).join(' / ') + '.';
+}
+
+function buildWrongOptsBox(q){
+  var others = (q.opts || []).filter(function(pair){ return !isRight(q, pair[0]); });
+  if (!others.length) return null;
+  var fStem = fold(q.stem);
+  var isNeg = /ngoai tru|chon cau sai|khong dung|khong phai|khong thuoc|khong co|khong can thiet|sai khi noi|phat bieu sai/.test(fStem);
+  var box = el('div', 'box wrong-opts');
+  box.appendChild(el('div', 'box-title', isNeg ? '✓ Phân tích các phương án còn lại (đều là ý ĐÚNG)' : '❌ Vì sao các đáp án còn lại sai'));
+  var ul = el('ul', 'wo-list');
+  others.forEach(function(pair){
+    var L = pair[0], txt = pair[1];
+    var li = el('li', 'wo-item' + (isNeg ? ' is-true' : ''));
+    li.appendChild(el('strong', null, (isNeg ? '✓ ' : '✗ ') + L + '. '));
+    li.appendChild(document.createTextNode(explainOtherOption(q, L, txt, isNeg)));
+    ul.appendChild(li);
+  });
+  box.appendChild(ul);
+  return box;
+}
+
 // ---------- Question Card Renderer ----------
 function renderCard(q, optsCfg){
   optsCfg = optsCfg || {};
@@ -1361,6 +1544,8 @@ function renderCard(q, optsCfg){
       ex.appendChild(ul);
     }
     dbox.appendChild(ex);
+    var wob = buildWrongOptsBox(q);
+    if (wob) dbox.appendChild(wob);
 
     if (q.note) {
       var wb = el('div', 'box warn');
@@ -2515,11 +2700,59 @@ $('sdWrongDrillBtn').addEventListener('click', function(){
 });
 $('sdWrongExamBtn').addEventListener('click', startWrongExam);
 
+// ---------- Display Control Toolbar ----------
+function applyDisplayPrefs(){
+  ensureStudy();
+  var p = store.study.prefs;
+  document.body.classList.toggle('hide-wrong-opts', !p.wrongOpts);
+  document.body.classList.toggle('hide-tip', !p.tip);
+  document.body.classList.toggle('hide-note', !p.note);
+  document.body.classList.toggle('hide-dup', !p.dup);
+  document.body.classList.toggle('hide-ftrap', !p.ftrap);
+  document.querySelectorAll('#displayBar .dtog').forEach(function(btn){
+    var k = btn.dataset.pref;
+    btn.classList.toggle('on', !!p[k]);
+  });
+}
+
+document.querySelectorAll('#displayBar .dtog').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    ensureStudy();
+    var k = btn.dataset.pref;
+    store.study.prefs[k] = !store.study.prefs[k];
+    applyDisplayPrefs();
+    save();
+  });
+});
+
+$('hideTrapsBtn').addEventListener('click', function(){
+  ensureStudy();
+  store.study.prefs.dup = false;
+  store.study.prefs.ftrap = false;
+  store.study.prefs.note = false;
+  applyDisplayPrefs();
+  save();
+  showToast('Đã ẩn hết các hộp bẫy cho gọn mắt');
+});
+
+$('showAllBoxesBtn').addEventListener('click', function(){
+  ensureStudy();
+  store.study.prefs.wrongOpts = true;
+  store.study.prefs.tip = true;
+  store.study.prefs.note = true;
+  store.study.prefs.dup = true;
+  store.study.prefs.ftrap = true;
+  applyDisplayPrefs();
+  save();
+  showToast('Đã bật hiện đầy đủ giải thích & bẫy');
+});
+
 // ---------- Mode Switching ----------
 function switchMode(m){
   state.mode = m;
   document.querySelectorAll('.mode').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === m); });
   $('filters').hidden = !(m === 'practice' || m === 'exam');
+  if ($('displayBar')) $('displayBar').hidden = !(m === 'practice' || m === 'wrong');
   $('practiceView').hidden = m !== 'practice';
   $('tipsView').hidden = m !== 'tips';
   $('wrongView').hidden = m !== 'wrong';
@@ -2536,6 +2769,7 @@ document.querySelectorAll('.mode').forEach(function(b){
 });
 
 // Init
+applyDisplayPrefs();
 updateWrongBadge();
 refresh(true);
 renderStudyDock();
