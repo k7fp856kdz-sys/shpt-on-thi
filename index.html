@@ -562,36 +562,88 @@ body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
 .sd-hist-score { color: var(--primary); font-weight: 800; }
 .sd-hist-meta { color: var(--muted); font-size: 0.7rem; margin-top: 2px; }
 
-/* Flashcard Quick-Study Mode */
-.fc-top {
+/* Flashcard Focus Mode (Full-Screen Distraction-Free) */
+body.flash-focus header.top,
+body.flash-focus #filters,
+body.flash-focus #displayBar,
+body.flash-focus footer.site-footer,
+body.flash-focus #studyDock {
+  display: none !important;
+}
+body.flash-focus main.wrap {
+  max-width: 720px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+}
+body.flash-focus #flashView {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fc-pbar {
+  height: 4px; width: 100%; border-radius: 999px;
+  background: var(--border); overflow: hidden; flex-shrink: 0;
+}
+.fc-pbar-fill {
+  height: 100%; background: linear-gradient(90deg, var(--primary), #22c55e);
+  transition: width 0.25s ease;
+}
+.fc-focus-bar {
+  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.fc-focus-meta {
+  flex: 1; min-width: 0; text-align: center;
+  font-size: 0.78rem; color: var(--muted); font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fc-focus-meta strong { color: var(--text); }
+.fc-drawer {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow);
+  display: grid; gap: 8px; flex-shrink: 0;
+}
+.fc-drawer-row {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-  justify-content: space-between; margin-bottom: 10px;
+}
+.fc-drawer select {
+  padding: 5px 8px; font-size: 0.81rem; border-radius: 8px;
 }
 .fc-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .fc-stat-bar {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-  font-size: 0.82rem; color: var(--muted); margin-top: 8px;
+  font-size: 0.78rem; color: var(--muted);
 }
 .fc-stat-ok { color: var(--ok-tx); font-weight: 700; }
 .fc-stat-learn { color: var(--warn-tx); font-weight: 700; }
 .fc-stage {
-  position: relative; max-width: 660px; margin: 10px auto 14px;
-  min-height: 360px; display: flex; align-items: stretch; justify-content: center;
+  position: relative; width: 100%; flex: 1;
+  min-height: 360px; display: flex; align-items: center; justify-content: center;
   touch-action: none; user-select: none; -webkit-user-select: none;
-  overflow: visible;
+  overflow: visible; padding: 4px 0;
 }
 .fc-card {
-  position: relative; width: 100%; min-height: 360px;
+  position: relative; width: 100%; min-height: min(440px, 60dvh);
+  max-height: calc(100dvh - 150px);
   background: var(--card); border: 1.5px solid var(--border);
-  border-radius: 18px; padding: 18px 18px 16px;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+  border-radius: 20px; padding: 18px 18px 14px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.11);
   display: flex; flex-direction: column; gap: 10px;
   cursor: grab; will-change: transform, opacity;
   transition: transform 0.24s ease, opacity 0.22s ease, border-color 0.15s;
 }
-[data-theme="dark"] .fc-card { box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+[data-theme="dark"] .fc-card { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5); }
 .fc-card.dragging { transition: none; cursor: grabbing; }
 .fc-card.flipped { border-color: var(--primary); }
+.fc-card-body {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 10px;
+  padding-right: 2px;
+}
 .fc-stamp {
   position: absolute; top: 18px; z-index: 5; pointer-events: none;
   padding: 6px 14px; border-radius: 10px; font-weight: 900; font-size: 0.95rem;
@@ -609,7 +661,10 @@ body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
   left: 50%; top: auto; bottom: 20px; transform: translateX(-50%);
   color: var(--tip-tx); background: var(--tip-bg); border-color: var(--tip-bd);
 }
-.fc-q { font-size: 1.04rem; font-weight: 700; line-height: 1.5; white-space: pre-line; }
+.fc-q { font-size: 1.08rem; font-weight: 700; line-height: 1.5; white-space: pre-line; }
+.fc-card.recall-front .fc-q {
+  font-size: 1.18rem; margin: auto 0; text-align: center; padding: 14px 6px;
+}
 .fc-opts-preview {
   display: grid; gap: 6px; margin-top: 2px;
 }
@@ -625,24 +680,29 @@ body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
   padding-top: 10px; border-top: 1px dashed var(--border);
 }
 .fc-hint {
-  margin-top: auto; padding-top: 8px; text-align: center;
-  font-size: 0.78rem; color: var(--muted);
+  padding-top: 6px; text-align: center; flex-shrink: 0;
+  font-size: 0.76rem; color: var(--muted); border-top: 1px solid var(--border);
 }
 .fc-controls {
-  max-width: 660px; margin: 0 auto 8px;
-  display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;
+  width: 100%; display: grid; grid-template-columns: auto 1fr 1fr 1fr 1fr; gap: 6px;
+  flex-shrink: 0;
 }
 .fc-btn {
   border: 1px solid var(--border); background: var(--card); color: var(--text);
-  border-radius: 12px; padding: 10px 6px; font-size: 0.82rem; font-weight: 700;
+  border-radius: 12px; padding: 10px 6px; font-size: 0.8rem; font-weight: 700;
   cursor: pointer; text-align: center; box-shadow: var(--shadow);
-  transition: transform 0.1s, border-color 0.12s;
+  transition: transform 0.1s, opacity 0.12s; white-space: nowrap;
 }
-.fc-btn:active { transform: scale(0.97); }
+.fc-btn:active { transform: scale(0.96); }
+.fc-btn:disabled { opacity: 0.4; cursor: default; }
+.fc-btn.undo { padding: 10px 11px; background: var(--card-2); }
 .fc-btn.left { background: var(--bad-bg); color: var(--bad-tx); border-color: var(--bad-bd); }
 .fc-btn.up { background: var(--tip-bg); color: var(--tip-tx); border-color: var(--tip-bd); }
 .fc-btn.right { background: var(--ok-bg); color: var(--ok-tx); border-color: var(--ok-bd); }
 .fc-btn.flip { background: var(--card-2); }
+.fc-kbd-hint {
+  text-align: center; margin: 0; font-size: 0.73rem; color: var(--muted); flex-shrink: 0;
+}
 .sd-flash-btn {
   width: 100%; justify-content: center; padding: 7px 10px;
   border-radius: 10px; font-size: 0.8rem; font-weight: 700;
@@ -651,9 +711,11 @@ body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
   display: inline-flex; align-items: center; gap: 6px;
 }
 .sd-flash-btn:hover { filter: brightness(0.96); }
-@media (max-width: 520px) {
-  .fc-controls { grid-template-columns: 1fr 1fr; }
-  .fc-card { min-height: 330px; padding: 14px; }
+@media (max-width: 560px) {
+  .fc-kbd-hint { display: none; }
+  .fc-btn { padding: 11px 4px; font-size: 0.76rem; }
+  .fc-card { padding: 14px 14px 12px; border-radius: 16px; }
+  .fc-q { font-size: 1.01rem; }
 }
 
 @media (max-width: 900px) {
@@ -759,19 +821,34 @@ body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
     <div id="list"></div>
   </section>
 
-  <!-- VIEW 1B: FLASHCARD QUICK STUDY -->
+  <!-- VIEW 1B: FLASHCARD FOCUS MODE -->
   <section id="flashView" hidden>
-    <div class="panel">
-      <div class="fc-top">
+    <div class="fc-pbar" aria-hidden="true"><div id="fcPbarFill" class="fc-pbar-fill" style="width:0%"></div></div>
+
+    <div class="fc-focus-bar">
+      <button type="button" id="fcExitBtn" class="btn sm" title="Thoát chế độ tập trung (Esc)">← Thoát</button>
+      <div id="fcMeta" class="fc-focus-meta">0/0</div>
+      <button type="button" id="fcShuffleBtn" class="btn sm" title="Trộn ngẫu nhiên câu hỏi">🔀 Trộn</button>
+      <button type="button" id="fcDrawerBtn" class="btn sm" title="Lọc chủ đề & tùy chọn">⚙️ Lọc</button>
+      <button type="button" id="fcThemeBtn" class="btn sm" title="Đổi sáng/tối" aria-label="Đổi giao diện sáng/tối">◐</button>
+    </div>
+
+    <div id="fcDrawer" class="fc-drawer" hidden>
+      <div class="fc-drawer-row">
+        <select id="fcTopicSelect" aria-label="Chọn bài học"></select>
         <div class="fc-pills">
-          <button type="button" class="chip on" data-fc-filter="todo">Chưa học / Chưa xem</button>
-          <button type="button" class="chip" data-fc-filter="all">Tất cả thẻ</button>
+          <button type="button" class="chip on" data-fc-filter="todo">Chưa học</button>
+          <button type="button" class="chip" data-fc-filter="all">Tất cả</button>
           <button type="button" class="chip" data-fc-filter="known">Đã biết ✓</button>
         </div>
-        <div class="fc-pills">
-          <button type="button" id="fcShuffleBtn" class="btn sm">🔀 Trộn thẻ</button>
-          <button type="button" id="fcResetBtn" class="btn sm">↺ Làm mới thẻ</button>
-        </div>
+        <div class="spacer"></div>
+        <button type="button" id="fcResetBtn" class="btn sm">↺ Làm mới thẻ</button>
+      </div>
+      <div class="fc-drawer-row">
+        <label class="toggle"><input type="checkbox" id="fcRecentOnly"> Chỉ đề mới 2022–2026</label>
+        <label class="toggle"><input type="checkbox" id="fcActiveRecall"> 🧠 Ẩn 4 phương án A–D (thuộc lòng)</label>
+        <label class="toggle"><input type="checkbox" id="fcSmartRepeat" checked> 🔁 Nhồi lặp câu "Chưa học" sau 5 câu</label>
+        <label class="toggle"><input type="checkbox" id="fcSyncWrong"> 🩷 Đưa "Chưa học" vào ❌ Ôn câu sai</label>
       </div>
       <div id="fcStats" class="fc-stat-bar"></div>
     </div>
@@ -779,13 +856,14 @@ body.hide-ftrap .detail-box .box.future-trap { display: none !important; }
     <div id="fcStage" class="fc-stage" aria-live="polite"></div>
 
     <div class="fc-controls">
+      <button type="button" id="fcUndoBtn" class="fc-btn undo" title="Hoàn tác (Z)" disabled>↩️</button>
       <button type="button" id="fcLeftBtn" class="fc-btn left">⬅️ Chưa học</button>
-      <button type="button" id="fcFlipBtn" class="fc-btn flip">🔄 Lật đáp án</button>
-      <button type="button" id="fcUpBtn" class="fc-btn up">⬆️ Qua câu</button>
+      <button type="button" id="fcFlipBtn" class="fc-btn flip">🔄 Lật</button>
+      <button type="button" id="fcUpBtn" class="fc-btn up">⬆️ Qua</button>
       <button type="button" id="fcRightBtn" class="fc-btn right">➡️ Đã biết</button>
     </div>
-    <p class="muted" style="text-align:center; margin:4px 0 0; font-size:0.78rem;">
-      Vuốt trên thẻ (iPhone/iPad) hoặc kéo chuột / dùng phím <code>←</code> Chưa học · <code>↑</code> Qua câu · <code>→</code> Đã biết · <code>Space</code> Lật thẻ
+    <p class="fc-kbd-hint">
+      Phím tắt: <code>←</code> Chưa học · <code>↑</code> Qua câu · <code>→</code> Đã biết · <code>Space</code> Lật · <code>Z</code> Hoàn tác · <code>Esc</code> Thoát
     </p>
   </section>
 
@@ -1160,6 +1238,9 @@ function ensureStudy(){
     store.study.prefs = {wrongOpts:true, tip:true, note:true, dup:false, ftrap:false};
   }
   if (!store.study.flash || typeof store.study.flash !== 'object') store.study.flash = {};
+  if (!store.study.fcPrefs || typeof store.study.fcPrefs !== 'object') {
+    store.study.fcPrefs = {activeRecall:false, smartRepeat:true, syncWrong:false};
+  }
 }
 
 function loadLS(){
@@ -3034,28 +3115,68 @@ $('showAllBoxesBtn').addEventListener('click', function(){
   showToast('Đã bật hiện đầy đủ giải thích & bẫy');
 });
 
-// ---------- Flashcard Quick-Study Mode ----------
-var fcState = {filter:'todo', order:null, idx:0, flipped:false, busy:false};
+// ---------- Flashcard Focus Mode ----------
+var fcState = {
+  filter: 'todo',
+  queue: [],
+  repeatSet: {},
+  idx: 0,
+  flipped: false,
+  busy: false,
+  prevMode: 'practice',
+  sessKnown: 0,
+  sessLearn: 0,
+  undoStack: []
+};
 
-function getFlashPool(){
+function buildFcTopicSelect(){
+  var s = $('fcTopicSelect');
+  if (!s) return;
+  s.textContent = '';
+  var o = el('option', null, 'Tất cả chủ đề'); o.value = 'all'; s.appendChild(o);
+  TOPICS.forEach(function(t){
+    var op = el('option', null, t.short); op.value = String(t.id); s.appendChild(op);
+  });
+  s.value = String(state.topic);
+}
+
+function syncFcControls(){
+  ensureStudy();
+  var fp = store.study.fcPrefs;
+  if ($('fcTopicSelect')) {
+    if (!$('fcTopicSelect').options.length) buildFcTopicSelect();
+    $('fcTopicSelect').value = String(state.topic);
+  }
+  if ($('fcRecentOnly')) $('fcRecentOnly').checked = !!state.recentOnly;
+  if ($('fcActiveRecall')) $('fcActiveRecall').checked = !!fp.activeRecall;
+  if ($('fcSmartRepeat')) $('fcSmartRepeat').checked = fp.smartRepeat !== false;
+  if ($('fcSyncWrong')) $('fcSyncWrong').checked = !!fp.syncWrong;
+  if ($('fcUndoBtn')) $('fcUndoBtn').disabled = !fcState.undoStack.length;
+}
+
+function buildFlashQueue(doShuffle){
   ensureStudy();
   var base = getFiltered();
-  if (fcState.order) {
-    var pos = {}; fcState.order.forEach(function(id, i){ pos[id] = i; });
-    base = base.slice().sort(function(a,b){ return (pos[a.id]||99999) - (pos[b.id]||99999); });
-  }
   var fl = store.study.flash || {};
-  return base.filter(function(q){
+  var ids = base.filter(function(q){
     var st = fl[q.id];
     if (fcState.filter === 'known') return st === 'known';
     if (fcState.filter === 'todo') return st !== 'known';
     return true;
-  });
+  }).map(function(q){ return q.id; });
+  fcState.queue = doShuffle ? shuffle(ids) : ids;
+  fcState.repeatSet = {};
+  fcState.idx = 0;
+  fcState.flipped = false;
 }
 
-function renderFlashView(resetIdx){
+function renderFlashView(rebuild){
   ensureStudy();
-  if (resetIdx) { fcState.idx = 0; fcState.flipped = false; }
+  syncFcControls();
+  if (rebuild || !fcState.queue.length) {
+    if (rebuild) buildFlashQueue(false);
+  }
+
   var base = getFiltered();
   var fl = store.study.flash || {};
   var nKnown = 0, nLearn = 0, nNew = 0;
@@ -3065,10 +3186,13 @@ function renderFlashView(resetIdx){
     else nNew++;
   });
 
+  var pctKnown = base.length ? Math.round(nKnown / base.length * 100) : 0;
+  if ($('fcPbarFill')) $('fcPbarFill').style.width = pctKnown + '%';
+
   var stats = $('fcStats');
   if (stats) {
     stats.textContent = '';
-    stats.appendChild(el('span', null, 'Tổng nguồn lọc: ' + base.length + ' thẻ'));
+    stats.appendChild(el('span', null, 'Nguồn lọc: ' + base.length + ' thẻ (' + pctKnown + '% đã thuộc)'));
     stats.appendChild(el('span', 'fc-stat-ok', '✅ Đã biết: ' + nKnown));
     stats.appendChild(el('span', 'fc-stat-learn', '🟠 Chưa học: ' + nLearn));
     stats.appendChild(el('span', null, '⬜ Chưa xem: ' + nNew));
@@ -3078,26 +3202,39 @@ function renderFlashView(resetIdx){
     b.classList.toggle('on', b.dataset.fcFilter === fcState.filter);
   });
 
-  var pool = getFlashPool();
+  var poolIds = fcState.queue.filter(function(id){ return !!QMAP[id]; });
+  fcState.queue = poolIds;
+
+  var meta = $('fcMeta');
+  if (meta) {
+    meta.textContent = '';
+    var posTxt = poolIds.length ? ((Math.min(fcState.idx, poolIds.length - 1) + 1) + '/' + poolIds.length) : '0/0';
+    meta.appendChild(el('strong', null, posTxt));
+    var sessTxt = ' · Phiên: ✅' + fcState.sessKnown + ' · 🟠' + fcState.sessLearn;
+    meta.appendChild(document.createTextNode(sessTxt));
+  }
+
   var stage = $('fcStage');
   stage.textContent = '';
 
-  if (!pool.length) {
+  if (!poolIds.length) {
     var empty = el('div', 'panel');
     empty.style.width = '100%';
     empty.style.textAlign = 'center';
     empty.appendChild(el('h3', null, fcState.filter === 'todo' ? '🎉 Bạn đã đánh dấu ĐÃ BIẾT hết bộ thẻ này!' : 'Không có thẻ nào khớp bộ lọc hiện tại.'));
-    empty.appendChild(el('p', 'muted', 'Bạn có thể chuyển sang "Tất cả thẻ", đổi chủ đề phía trên hoặc bấm "↺ Làm mới thẻ".'));
+    empty.appendChild(el('p', 'muted', 'Bấm "⚙️ Lọc" ở góc trên để chuyển sang "Tất cả", chọn bài khác hoặc bấm "↺ Làm mới thẻ".'));
     stage.appendChild(empty);
     return;
   }
 
-  if (fcState.idx >= pool.length) fcState.idx = 0;
-  if (fcState.idx < 0) fcState.idx = pool.length - 1;
-  var q = pool[fcState.idx];
+  if (fcState.idx >= poolIds.length) fcState.idx = 0;
+  if (fcState.idx < 0) fcState.idx = poolIds.length - 1;
+  var q = QMAP[poolIds[fcState.idx]];
   var curSt = fl[q.id];
+  var fp = store.study.fcPrefs;
+  var hideOptsFront = !!fp.activeRecall && !fcState.flipped;
 
-  var card = el('div', 'fc-card' + (fcState.flipped ? ' flipped' : ''));
+  var card = el('div', 'fc-card' + (fcState.flipped ? ' flipped' : '') + (hideOptsFront ? ' recall-front' : ''));
   card.id = 'fcCard';
 
   var stRight = el('div', 'fc-stamp right', '✅ ĐÃ BIẾT');
@@ -3108,26 +3245,30 @@ function renderFlashView(resetIdx){
   card.appendChild(stUp);
 
   var hd = el('div', 'qhead');
-  hd.appendChild(el('span', 'qid', 'Thẻ ' + (fcState.idx + 1) + '/' + pool.length + ' · #' + q.id));
+  hd.style.marginBottom = '0';
+  hd.appendChild(el('span', 'qid', '#' + q.id));
   if (TOPIC[q.bai]) hd.appendChild(el('span', 'tag', TOPIC[q.bai].short));
+  if (fcState.repeatSet[q.id]) hd.appendChild(el('span', 'tag trap', '🔁 Nhồi lặp'));
   if (curSt === 'known') hd.appendChild(el('span', 'tag', '✅ Đã biết'));
   else if (curSt === 'learning') hd.appendChild(el('span', 'tag warn', '🟠 Chưa học'));
   else hd.appendChild(el('span', 'tag', '⬜ Chưa xem'));
   card.appendChild(hd);
 
-  card.appendChild(el('div', 'fc-q', q.stem));
+  var body = el('div', 'fc-card-body');
+  body.appendChild(el('div', 'fc-q', q.stem));
 
-  var optsWrap = el('div', 'fc-opts-preview');
-  q.opts.forEach(function(pair){
-    var ok = fcState.flipped && isRight(q, pair[0]);
-    optsWrap.appendChild(el('div', 'fc-opt-row' + (ok ? ' is-right' : ''), (ok ? '✅ ' : '') + pair[0] + '. ' + pair[1]));
-  });
-  card.appendChild(optsWrap);
+  if (!hideOptsFront) {
+    var optsWrap = el('div', 'fc-opts-preview');
+    q.opts.forEach(function(pair){
+      var ok = fcState.flipped && isRight(q, pair[0]);
+      optsWrap.appendChild(el('div', 'fc-opt-row' + (ok ? ' is-right' : ''), (ok ? '✅ ' : '') + pair[0] + '. ' + pair[1]));
+    });
+    body.appendChild(optsWrap);
+  }
 
   if (fcState.flipped) {
     var back = el('div', 'fc-back');
-    var keyEl = el('div', 'tip-key-line', extractShortKey(q));
-    back.appendChild(keyEl);
+    back.appendChild(el('div', 'tip-key-line', extractShortKey(q)));
     if (q.giai) {
       var gBox = el('div', 'box explain');
       gBox.appendChild(el('div', 'box-title', '✅ Đáp án: ' + q.ans.join(', ') + ' — Giải thích'));
@@ -3135,33 +3276,49 @@ function renderFlashView(resetIdx){
       back.appendChild(gBox);
     }
     if (q.meo && q.meo.trap) {
-      var trEl = el('div', 'muted', '🛡️ Tránh nhầm: ' + q.meo.trap);
-      back.appendChild(trEl);
+      back.appendChild(el('div', 'muted', '🛡️ Tránh nhầm: ' + q.meo.trap));
     }
-    card.appendChild(back);
+    body.appendChild(back);
   }
+  card.appendChild(body);
 
   card.appendChild(el('div', 'fc-hint', fcState.flipped
-    ? '⬅️ Vuốt trái: Chưa học · ⬆️ Vuốt lên: Qua câu · ➡️ Vuốt phải: Đã biết'
-    : '👆 Chạm vào thẻ để lật đáp án · ⬅️ Chưa học · ⬆️ Qua câu · ➡️ Đã biết'));
+    ? '⬅️ Chưa học · ⬆️ Qua câu · ➡️ Đã biết · Chạm để úp thẻ'
+    : (hideOptsFront ? '🧠 Tự nghĩ đáp án rồi chạm thẻ để lật · ⬅️ Chưa học · ⬆️ Qua · ➡️ Đã biết' : '👆 Chạm thẻ để lật đáp án · ⬅️ Chưa học · ⬆️ Qua · ➡️ Đã biết')));
 
-  // Pointer/Touch Swipe + Tap-to-Flip
-  var startX = 0, startY = 0, dx = 0, dy = 0, active = false;
+  // Pointer/Touch Swipe + Tap-to-Flip (scroll-safe when flipped explanation overflows)
+  var startX = 0, startY = 0, dx = 0, dy = 0, active = false, scrolling = false;
   card.addEventListener('pointerdown', function(e){
     if (fcState.busy) return;
-    active = true;
+    active = true; scrolling = false;
     startX = e.clientX; startY = e.clientY;
     dx = 0; dy = 0;
-    card.classList.add('dragging');
-    try { card.setPointerCapture(e.pointerId); } catch(err){}
   });
   card.addEventListener('pointermove', function(e){
-    if (!active) return;
+    if (!active || scrolling) return;
     dx = e.clientX - startX;
     dy = e.clientY - startY;
+    var ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax < 6 && ay < 6) return;
+
+    // Allow vertical scroll inside long flipped body if it overflows
+    var canScrollBody = fcState.flipped && (body.scrollHeight > body.clientHeight + 4);
+    if (canScrollBody && ay > ax) {
+      var atBottom = (body.scrollTop + body.clientHeight >= body.scrollHeight - 4);
+      if (dy > 0 || !atBottom) {
+        scrolling = true;
+        card.classList.remove('dragging');
+        card.style.transform = '';
+        return;
+      }
+    }
+
+    if (!card.classList.contains('dragging')) {
+      card.classList.add('dragging');
+      try { card.setPointerCapture(e.pointerId); } catch(err){}
+    }
     var rot = dx * 0.045;
     card.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0) rotate(' + rot.toFixed(2) + 'deg)';
-    var ax = Math.abs(dx), ay = Math.abs(dy);
     if (ax >= ay) {
       stRight.style.opacity = dx > 18 ? String(Math.min(1, (dx - 18) / 70)) : '0';
       stLeft.style.opacity = dx < -18 ? String(Math.min(1, (-dx - 18) / 70)) : '0';
@@ -3176,6 +3333,7 @@ function renderFlashView(resetIdx){
     if (!active) return;
     active = false;
     card.classList.remove('dragging');
+    if (scrolling) { scrolling = false; return; }
     var ax = Math.abs(dx), ay = Math.abs(dy);
     if (ax < 12 && ay < 12) {
       fcState.flipped = !fcState.flipped;
@@ -3199,13 +3357,23 @@ function renderFlashView(resetIdx){
   card.addEventListener('pointercancel', endDrag);
 
   stage.appendChild(card);
+
+  // Set touch-action on body dynamically so unflipped cards swipe up cleanly without browser scroll hijack
+  requestAnimationFrame(function(){
+    if (fcState.flipped && body.scrollHeight > body.clientHeight + 4) {
+      body.style.touchAction = 'pan-y';
+    } else {
+      body.style.touchAction = 'none';
+    }
+  });
 }
 
 function commitFlashSwipe(dir){
-  if (fcState.busy) return;
-  var pool = getFlashPool();
-  if (!pool.length) return;
-  var q = pool[fcState.idx];
+  if (fcState.busy || !fcState.queue.length) return;
+  var curIdx = Math.min(fcState.idx, fcState.queue.length - 1);
+  var qid = fcState.queue[curIdx];
+  var q = QMAP[qid];
+  if (!q) return;
   var card = $('fcCard');
   fcState.busy = true;
   if (card) {
@@ -3216,24 +3384,82 @@ function commitFlashSwipe(dir){
   }
   setTimeout(function(){
     ensureStudy();
+    var fp = store.study.fcPrefs;
+    // Save snapshot for Undo
+    fcState.undoStack.push({
+      qid: qid,
+      dir: dir,
+      prevFlash: store.study.flash[qid],
+      prevWrong: store.wrong[qid] ? JSON.parse(JSON.stringify(store.wrong[qid])) : null,
+      prevQueue: fcState.queue.slice(),
+      prevIdx: curIdx,
+      prevSessKnown: fcState.sessKnown,
+      prevSessLearn: fcState.sessLearn,
+      prevRepeat: !!fcState.repeatSet[qid]
+    });
+    if (fcState.undoStack.length > 30) fcState.undoStack.shift();
+
     if (dir === 'right') {
-      store.study.flash[q.id] = 'known';
+      store.study.flash[qid] = 'known';
+      delete fcState.repeatSet[qid];
+      fcState.sessKnown++;
       logStudyActivity(1);
       save();
-      if (fcState.filter !== 'todo') fcState.idx++;
-      showToast('✅ Đã biết: #' + q.id);
+      if (fcState.filter === 'todo') {
+        fcState.queue = fcState.queue.filter(function(id, i){ return i !== curIdx && id !== qid; });
+        fcState.idx = curIdx;
+      } else {
+        fcState.idx = curIdx + 1;
+      }
+      showToast('✅ Đã biết: #' + qid);
     } else if (dir === 'left') {
-      store.study.flash[q.id] = 'learning';
+      store.study.flash[qid] = 'learning';
+      fcState.sessLearn++;
+      if (fp.syncWrong) {
+        var w = store.wrong[qid] || {count:0, active:true, last:0};
+        w.count += 1; w.active = true; w.last = Date.now();
+        store.wrong[qid] = w;
+      }
       save();
-      fcState.idx++;
-      showToast('🟠 Đánh dấu chưa học: #' + q.id);
+      if (fp.smartRepeat !== false && fcState.queue.length > 1) {
+        fcState.queue.splice(curIdx, 1);
+        var insPos = Math.min(curIdx + 5, fcState.queue.length);
+        fcState.queue.splice(insPos, 0, qid);
+        fcState.repeatSet[qid] = true;
+        fcState.idx = curIdx;
+        showToast('🟠 Chưa học #' + qid + ' (sẽ lặp lại sau 5 câu)');
+      } else {
+        fcState.idx = curIdx + 1;
+        showToast('🟠 Đánh dấu chưa học: #' + qid);
+      }
     } else {
-      fcState.idx++;
+      fcState.idx = curIdx + 1;
     }
+
     fcState.flipped = false;
     fcState.busy = false;
     renderFlashView(false);
   }, 210);
+}
+
+function undoFlashSwipe(){
+  if (fcState.busy || !fcState.undoStack.length) return;
+  ensureStudy();
+  var snap = fcState.undoStack.pop();
+  if (snap.prevFlash === undefined) delete store.study.flash[snap.qid];
+  else store.study.flash[snap.qid] = snap.prevFlash;
+  if (snap.prevWrong === null) delete store.wrong[snap.qid];
+  else store.wrong[snap.qid] = snap.prevWrong;
+  fcState.queue = snap.prevQueue;
+  fcState.idx = snap.prevIdx;
+  fcState.sessKnown = snap.prevSessKnown;
+  fcState.sessLearn = snap.prevSessLearn;
+  if (snap.prevRepeat) fcState.repeatSet[snap.qid] = true;
+  else delete fcState.repeatSet[snap.qid];
+  fcState.flipped = false;
+  save();
+  renderFlashView(false);
+  showToast('↩️ Đã hoàn tác thẻ #' + snap.qid);
 }
 
 document.querySelectorAll('[data-fc-filter]').forEach(function(b){
@@ -3242,19 +3468,64 @@ document.querySelectorAll('[data-fc-filter]').forEach(function(b){
     renderFlashView(true);
   });
 });
+$('fcExitBtn').addEventListener('click', function(){
+  switchMode(fcState.prevMode && fcState.prevMode !== 'flash' ? fcState.prevMode : 'practice');
+});
+$('fcDrawerBtn').addEventListener('click', function(){
+  var dr = $('fcDrawer');
+  dr.hidden = !dr.hidden;
+  $('fcDrawerBtn').classList.toggle('primary', !dr.hidden);
+});
+$('fcThemeBtn').addEventListener('click', function(){
+  $('themeBtn').click();
+});
+$('fcTopicSelect').addEventListener('change', function(){
+  state.topic = this.value === 'all' ? 'all' : Number(this.value);
+  buildTopicChips();
+  renderFlashView(true);
+});
+$('fcRecentOnly').addEventListener('change', function(){
+  state.recentOnly = this.checked;
+  $('recentOnly').checked = this.checked;
+  buildTopicChips();
+  renderFlashView(true);
+});
+$('fcActiveRecall').addEventListener('change', function(){
+  ensureStudy();
+  store.study.fcPrefs.activeRecall = this.checked;
+  save();
+  renderFlashView(false);
+  showToast(this.checked ? '🧠 Đã bật chế độ thuộc lòng (ẩn A–D)' : 'Đã hiện lại 4 phương án A–D');
+});
+$('fcSmartRepeat').addEventListener('change', function(){
+  ensureStudy();
+  store.study.fcPrefs.smartRepeat = this.checked;
+  save();
+  showToast(this.checked ? '🔁 Đã bật nhồi lặp câu chưa học sau 5 câu' : 'Đã tắt nhồi lặp tự động');
+});
+$('fcSyncWrong').addEventListener('change', function(){
+  ensureStudy();
+  store.study.fcPrefs.syncWrong = this.checked;
+  save();
+  showToast(this.checked ? '🩷 Vuốt trái sẽ tự đưa vào ❌ Ôn câu sai' : 'Đã tắt tự đưa vào Ôn câu sai');
+});
+$('fcUndoBtn').addEventListener('click', undoFlashSwipe);
 $('fcLeftBtn').addEventListener('click', function(){ commitFlashSwipe('left'); });
 $('fcRightBtn').addEventListener('click', function(){ commitFlashSwipe('right'); });
 $('fcUpBtn').addEventListener('click', function(){ commitFlashSwipe('up'); });
 $('fcFlipBtn').addEventListener('click', function(){ fcState.flipped = !fcState.flipped; renderFlashView(false); });
 $('fcShuffleBtn').addEventListener('click', function(){
-  fcState.order = shuffle(DATA.map(function(q){ return q.id; }));
-  renderFlashView(true);
-  showToast('Đã trộn ngẫu nhiên bộ thẻ');
+  buildFlashQueue(true);
+  renderFlashView(false);
+  showToast('🔀 Đã trộn ngẫu nhiên ' + fcState.queue.length + ' câu hỏi');
 });
 $('fcResetBtn').addEventListener('click', function(){
   openModal('Làm mới trạng thái Flashcard?', 'Đặt lại toàn bộ thẻ về trạng thái chưa xem (không ảnh hưởng kết quả làm bài Luyện tập / Thi thử).', 'Làm mới', function(){
     ensureStudy();
     store.study.flash = {};
+    fcState.undoStack = [];
+    fcState.sessKnown = 0;
+    fcState.sessLearn = 0;
     save();
     renderFlashView(true);
     showToast('Đã làm mới toàn bộ thẻ học nhanh');
@@ -3262,7 +3533,6 @@ $('fcResetBtn').addEventListener('click', function(){
 });
 $('sdFlashBtn').addEventListener('click', function(){
   switchMode('flash');
-  window.scrollTo({top: 0, behavior: 'smooth'});
 });
 
 document.addEventListener('keydown', function(e){
@@ -3274,13 +3544,19 @@ document.addEventListener('keydown', function(e){
   else if (e.key === 'ArrowLeft') { e.preventDefault(); commitFlashSwipe('left'); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); commitFlashSwipe('up'); }
   else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fcState.flipped = !fcState.flipped; renderFlashView(false); }
+  else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undoFlashSwipe(); }
+  else if (e.key === 'Escape') { e.preventDefault(); $('fcExitBtn').click(); }
 });
 
 // ---------- Mode Switching ----------
 function switchMode(m){
+  if (m === 'flash' && state.mode !== 'flash') {
+    fcState.prevMode = state.mode || 'practice';
+  }
   state.mode = m;
+  document.body.classList.toggle('flash-focus', m === 'flash');
   document.querySelectorAll('.mode').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === m); });
-  $('filters').hidden = !(m === 'practice' || m === 'exam' || m === 'flash');
+  $('filters').hidden = !(m === 'practice' || m === 'exam');
   if ($('displayBar')) $('displayBar').hidden = !(m === 'practice' || m === 'wrong');
   $('practiceView').hidden = m !== 'practice';
   $('flashView').hidden = m !== 'flash';
@@ -3289,7 +3565,11 @@ function switchMode(m){
   $('examView').hidden = m !== 'exam';
   $('backupView').hidden = m !== 'backup';
   if (m === 'practice') refresh(false);
-  if (m === 'flash') renderFlashView(false);
+  if (m === 'flash') {
+    if ($('fcDrawer')) { $('fcDrawer').hidden = true; $('fcDrawerBtn').classList.remove('primary'); }
+    renderFlashView(true);
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }
   if (m === 'tips') renderTipsView();
   if (m === 'wrong') renderWrongView();
   if (m === 'exam') refresh(false);
