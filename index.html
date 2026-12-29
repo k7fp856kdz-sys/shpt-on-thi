@@ -77,7 +77,11 @@ html, body {
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
 }
+button, .fc-card, .fc-opt-row { touch-action: manipulation; }
+body.flash-focus { overflow: hidden; overscroll-behavior: none; }
 .wrap { max-width: 1020px; margin: 0 auto; padding: 0 14px; }
 header.top {
   position: sticky; top: 0; z-index: 30;
@@ -3619,6 +3623,10 @@ function switchMode(m){
 document.querySelectorAll('.mode').forEach(function(b){
   b.addEventListener('click', function(){ switchMode(b.dataset.mode); });
 });
+
+// Prevent iOS Safari pinch & double-tap zoom
+document.addEventListener('gesturestart', function(e){ e.preventDefault(); }, {passive: false});
+document.addEventListener('dblclick', function(e){ e.preventDefault(); }, {passive: false});
 
 // Init
 applyDisplayPrefs();
