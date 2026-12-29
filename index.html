@@ -669,11 +669,17 @@ body.flash-focus #flashView {
   display: grid; gap: 6px; margin-top: 2px;
 }
 .fc-opt-row {
-  padding: 7px 10px; border-radius: 9px; background: var(--card-2);
+  padding: 8px 10px; border-radius: 9px; background: var(--card-2);
   border: 1px solid var(--border); font-size: 0.89rem; line-height: 1.4;
+  transition: border-color 0.12s, background 0.12s;
 }
+.fc-opt-row.clickable { cursor: pointer; }
+.fc-opt-row.clickable:hover { border-color: var(--primary); }
 .fc-opt-row.is-right {
   background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok-tx); font-weight: 700;
+}
+.fc-opt-row.is-wrong {
+  background: var(--bad-bg); border-color: var(--bad-bd); color: var(--bad-tx); font-weight: 700;
 }
 .fc-back {
   display: grid; gap: 8px; margin-top: 4px;
@@ -858,7 +864,7 @@ body.flash-focus #flashView {
     <div class="fc-controls">
       <button type="button" id="fcUndoBtn" class="fc-btn undo" title="Hoàn tác (Z)" disabled>↩️</button>
       <button type="button" id="fcLeftBtn" class="fc-btn left">⬅️ Chưa học</button>
-      <button type="button" id="fcFlipBtn" class="fc-btn flip">🔄 Lật</button>
+      <button type="button" id="fcFlipBtn" class="fc-btn flip">👁️ Đáp án</button>
       <button type="button" id="fcUpBtn" class="fc-btn up">⬆️ Qua</button>
       <button type="button" id="fcRightBtn" class="fc-btn right">➡️ Đã biết</button>
     </div>
@@ -3122,6 +3128,9 @@ var fcState = {
   repeatSet: {},
   idx: 0,
   flipped: false,
+  picked: null,
+  lastTapAt: 0,
+  lastTapQid: null,
   busy: false,
   prevMode: 'practice',
   sessKnown: 0,
@@ -3168,6 +3177,9 @@ function buildFlashQueue(doShuffle){
   fcState.repeatSet = {};
   fcState.idx = 0;
   fcState.flipped = false;
+  fcState.picked = null;
+  fcState.lastTapAt = 0;
+  fcState.lastTapQid = null;
 }
 
 function renderFlashView(rebuild){
@@ -3260,8 +3272,14 @@ function renderFlashView(rebuild){
   if (!hideOptsFront) {
     var optsWrap = el('div', 'fc-opts-preview');
     q.opts.forEach(function(pair){
-      var ok = fcState.flipped && isRight(q, pair[0]);
-      optsWrap.appendChild(el('div', 'fc-opt-row' + (ok ? ' is-right' : ''), (ok ? '✅ ' : '') + pair[0] + '. ' + pair[1]));
+      var L = pair[0], txt = pair[1];
+      var ok = fcState.flipped && isRight(q, L);
+      var bad = fcState.flipped && fcState.picked === L && !isRight(q, L);
+      var cls = 'fc-opt-row' + (!fcState.flipped ? ' clickable' : '') + (ok ? ' is-right' : '') + (bad ? ' is-wrong' : '');
+      var pref = ok ? '✅ ' : (bad ? '❌ ' : '');
+      var row = el('div', cls, pref + L + '. ' + txt);
+      row.dataset.fcOpt = L;
+      optsWrap.appendChild(row);
     });
     body.appendChild(optsWrap);
   }
@@ -3283,14 +3301,15 @@ function renderFlashView(rebuild){
   card.appendChild(body);
 
   card.appendChild(el('div', 'fc-hint', fcState.flipped
-    ? '⬅️ Chưa học · ⬆️ Qua câu · ➡️ Đã biết · Chạm để úp thẻ'
-    : (hideOptsFront ? '🧠 Tự nghĩ đáp án rồi chạm thẻ để lật · ⬅️ Chưa học · ⬆️ Qua · ➡️ Đã biết' : '👆 Chạm thẻ để lật đáp án · ⬅️ Chưa học · ⬆️ Qua · ➡️ Đã biết')));
+    ? '👆👆 Chạm 2 lần: Đã biết · ⬅️ Vuốt trái: Chưa học · ⬆️ Vuốt lên: Qua câu'
+    : (hideOptsFront ? '👆 Chạm 1 lần: Xem đáp án · 👆👆 Chạm 2 lần: Đã biết · ⬅️ Chưa học · ⬆️ Qua' : '👆 Chạm 1 lần vào đáp án: Xem đúng/sai · 👆👆 Chạm 2 lần: Đã biết')));
 
-  // Pointer/Touch Swipe + Tap-to-Flip (scroll-safe when flipped explanation overflows)
-  var startX = 0, startY = 0, dx = 0, dy = 0, active = false, scrolling = false;
+  // Pointer/Touch Swipe + Single-Tap Option Check + Double-Tap = Đã biết (never un-flips!)
+  var startX = 0, startY = 0, dx = 0, dy = 0, active = false, scrolling = false, downTarget = null;
   card.addEventListener('pointerdown', function(e){
     if (fcState.busy) return;
     active = true; scrolling = false;
+    downTarget = e.target;
     startX = e.clientX; startY = e.clientY;
     dx = 0; dy = 0;
   });
@@ -3336,8 +3355,22 @@ function renderFlashView(rebuild){
     if (scrolling) { scrolling = false; return; }
     var ax = Math.abs(dx), ay = Math.abs(dy);
     if (ax < 12 && ay < 12) {
-      fcState.flipped = !fcState.flipped;
-      renderFlashView(false);
+      var now = Date.now();
+      var isDoubleTap = (now - fcState.lastTapAt < 340) && (fcState.lastTapQid === q.id);
+      if (isDoubleTap) {
+        fcState.lastTapAt = 0;
+        fcState.lastTapQid = null;
+        commitFlashSwipe('right');
+        return;
+      }
+      fcState.lastTapAt = now;
+      fcState.lastTapQid = q.id;
+      if (!fcState.flipped) {
+        var optEl = downTarget && downTarget.closest ? downTarget.closest('.fc-opt-row[data-fc-opt]') : null;
+        if (optEl) fcState.picked = optEl.dataset.fcOpt;
+        fcState.flipped = true;
+        renderFlashView(false);
+      }
       return;
     }
     if (dx > 68 && ax >= ay) {
@@ -3437,6 +3470,9 @@ function commitFlashSwipe(dir){
     }
 
     fcState.flipped = false;
+    fcState.picked = null;
+    fcState.lastTapAt = 0;
+    fcState.lastTapQid = null;
     fcState.busy = false;
     renderFlashView(false);
   }, 210);
@@ -3457,6 +3493,9 @@ function undoFlashSwipe(){
   if (snap.prevRepeat) fcState.repeatSet[snap.qid] = true;
   else delete fcState.repeatSet[snap.qid];
   fcState.flipped = false;
+  fcState.picked = null;
+  fcState.lastTapAt = 0;
+  fcState.lastTapQid = null;
   save();
   renderFlashView(false);
   showToast('↩️ Đã hoàn tác thẻ #' + snap.qid);
@@ -3513,7 +3552,9 @@ $('fcUndoBtn').addEventListener('click', undoFlashSwipe);
 $('fcLeftBtn').addEventListener('click', function(){ commitFlashSwipe('left'); });
 $('fcRightBtn').addEventListener('click', function(){ commitFlashSwipe('right'); });
 $('fcUpBtn').addEventListener('click', function(){ commitFlashSwipe('up'); });
-$('fcFlipBtn').addEventListener('click', function(){ fcState.flipped = !fcState.flipped; renderFlashView(false); });
+$('fcFlipBtn').addEventListener('click', function(){
+  if (!fcState.flipped) { fcState.flipped = true; renderFlashView(false); }
+});
 $('fcShuffleBtn').addEventListener('click', function(){
   buildFlashQueue(true);
   renderFlashView(false);
@@ -3543,7 +3584,7 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'ArrowRight') { e.preventDefault(); commitFlashSwipe('right'); }
   else if (e.key === 'ArrowLeft') { e.preventDefault(); commitFlashSwipe('left'); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); commitFlashSwipe('up'); }
-  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fcState.flipped = !fcState.flipped; renderFlashView(false); }
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!fcState.flipped) { fcState.flipped = true; renderFlashView(false); } }
   else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undoFlashSwipe(); }
   else if (e.key === 'Escape') { e.preventDefault(); $('fcExitBtn').click(); }
 });
