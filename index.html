@@ -756,6 +756,7 @@ body.flash-focus #flashView {
         <p class="sub"><span id="totalCount">0</span> câu chuẩn hoá · 100% câu có ⚡ Mẹo đánh nhanh riêng · Né bẫy trùng · Ôn câu sai</p>
       </div>
       <div class="spacer"></div>
+      <button id="soundBtn" class="icon-btn" title="Bật/tắt âm thanh" aria-label="Bật/tắt âm thanh">🔊</button>
       <button id="themeBtn" class="icon-btn" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">◐</button>
     </div>
     <nav class="modes" role="tablist">
@@ -840,6 +841,7 @@ body.flash-focus #flashView {
       <div id="fcMeta" class="fc-focus-meta">0/0</div>
       <button type="button" id="fcShuffleBtn" class="btn sm" title="Trộn ngẫu nhiên câu hỏi">🔀 Trộn</button>
       <button type="button" id="fcDrawerBtn" class="btn sm" title="Lọc chủ đề & tùy chọn">⚙️ Lọc</button>
+      <button type="button" id="fcSoundBtn" class="btn sm" title="Bật/tắt âm thanh" aria-label="Bật/tắt âm thanh">🔊</button>
       <button type="button" id="fcThemeBtn" class="btn sm" title="Đổi sáng/tối" aria-label="Đổi giao diện sáng/tối">◐</button>
     </div>
 
@@ -1252,6 +1254,7 @@ function ensureStudy(){
   if (!store.study.fcPrefs || typeof store.study.fcPrefs !== 'object') {
     store.study.fcPrefs = {activeRecall:false, smartRepeat:true, syncWrong:false};
   }
+  if (store.study.sound === undefined) store.study.sound = true;
 }
 
 function loadLS(){
@@ -1313,6 +1316,7 @@ function save(){
             if (g.result.study && typeof g.result.study === 'object') store.study = g.result.study;
             ensureStudy();
             applyTheme();
+            if (typeof applySoundUI === 'function') applySoundUI();
             if (typeof applyDisplayPrefs === 'function') applyDisplayPrefs();
             updateWrongBadge();
             refresh(false);
@@ -1353,6 +1357,85 @@ $('themeBtn').addEventListener('click', function(){
   save(); applyTheme();
 });
 
+// ---------- Sound Effects (100% offline Web Audio API) ----------
+var _audioCtx = null;
+function getAudioCtx(){
+  if (_audioCtx) {
+    if (_audioCtx.state === 'suspended') {
+      try { _audioCtx.resume(); } catch(e){}
+    }
+    return _audioCtx;
+  }
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try {
+    _audioCtx = new AC();
+    if (_audioCtx.state === 'suspended') _audioCtx.resume();
+  } catch(e){ _audioCtx = null; }
+  return _audioCtx;
+}
+function playTone(ctx, freq, startOffset, dur, wave, peakGain){
+  var t0 = ctx.currentTime + startOffset;
+  var osc = ctx.createOscillator();
+  var gain = ctx.createGain();
+  osc.type = wave || 'sine';
+  osc.frequency.setValueAtTime(freq, t0);
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(peakGain || 0.1, t0 + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+function playSfx(type){
+  ensureStudy();
+  if (store.study.sound === false) return;
+  var ctx = getAudioCtx();
+  if (!ctx) return;
+  try {
+    if (type === 'right') {
+      playTone(ctx, 1046.5, 0, 0.11, 'sine', 0.11);
+      playTone(ctx, 1318.5, 0.075, 0.14, 'sine', 0.11);
+    } else if (type === 'wrong') {
+      playTone(ctx, 240, 0, 0.10, 'triangle', 0.10);
+      playTone(ctx, 180, 0.085, 0.14, 'triangle', 0.09);
+    } else if (type === 'celebrate') {
+      playTone(ctx, 523.25, 0, 0.12, 'sine', 0.09);
+      playTone(ctx, 659.25, 0.07, 0.12, 'sine', 0.09);
+      playTone(ctx, 783.99, 0.14, 0.13, 'sine', 0.10);
+      playTone(ctx, 1046.5, 0.21, 0.20, 'sine', 0.11);
+    }
+  } catch(e){}
+}
+function applySoundUI(){
+  ensureStudy();
+  var on = store.study.sound !== false;
+  var icon = on ? '🔊' : '🔇';
+  var lbl = on ? 'Tắt âm thanh' : 'Bật âm thanh';
+  ['soundBtn', 'fcSoundBtn'].forEach(function(id){
+    var btn = $(id);
+    if (!btn) return;
+    btn.textContent = icon;
+    btn.title = lbl;
+    btn.setAttribute('aria-label', lbl);
+  });
+}
+function toggleSound(){
+  ensureStudy();
+  store.study.sound = (store.study.sound === false);
+  applySoundUI();
+  save();
+  if (store.study.sound) {
+    playSfx('right');
+    showToast('🔊 Đã bật âm thanh');
+  } else {
+    showToast('🔇 Đã tắt âm thanh');
+  }
+}
+applySoundUI();
+if ($('soundBtn')) $('soundBtn').addEventListener('click', toggleSound);
+
 // ---------- Record Answer (updates wrong tracker & daily log) ----------
 function dateKey(d){
   d = d || new Date();
@@ -1368,7 +1451,9 @@ function logStudyActivity(delta){
 }
 function recordAnswer(q, letter){
   store.ans[q.id] = letter;
-  if (!isRight(q, letter)) {
+  var right = isRight(q, letter);
+  playSfx(right ? 'right' : 'wrong');
+  if (!right) {
     var w = store.wrong[q.id] || {count:0, active:true, last:0};
     w.count += 1;
     w.active = true;
@@ -2698,6 +2783,7 @@ function submitExam(){
   });
   if (store.study.examHistory.length > 50) store.study.examHistory = store.study.examHistory.slice(0, 50);
   save();
+  playSfx('celebrate');
 
   var res = $('examResult'); res.textContent = ''; res.hidden = false;
   res.appendChild(el('h2', null, 'Kết quả: ' + ok + ' / ' + totQ + ' (' + pctNum + '%)'));
@@ -3441,7 +3527,10 @@ function renderFlashView(rebuild){
       fcState.lastTapQid = q.id;
       if (!fcState.flipped) {
         var optEl = downTarget && downTarget.closest ? downTarget.closest('.fc-opt-row[data-fc-opt]') : null;
-        if (optEl) fcState.picked = optEl.dataset.fcOpt;
+        if (optEl) {
+          fcState.picked = optEl.dataset.fcOpt;
+          playSfx(isRight(q, fcState.picked) ? 'right' : 'wrong');
+        }
         fcState.flipped = true;
         renderFlashView(false);
       }
@@ -3481,6 +3570,13 @@ function commitFlashSwipe(dir){
   var qid = fcState.queue[curIdx];
   var q = QMAP[qid];
   if (!q) return;
+  if (dir === 'right') {
+    var _pe = getFlashEntry(qid);
+    var _pl = (_pe && _pe.st === 'known') ? (_pe.level || 1) : 0;
+    playSfx((_pl + 1) >= 4 ? 'celebrate' : 'right');
+  } else if (dir === 'left') {
+    playSfx('wrong');
+  }
   var card = $('fcCard');
   fcState.busy = true;
   if (card) {
@@ -3600,6 +3696,7 @@ $('fcDrawerBtn').addEventListener('click', function(){
   dr.hidden = !dr.hidden;
   $('fcDrawerBtn').classList.toggle('primary', !dr.hidden);
 });
+if ($('fcSoundBtn')) $('fcSoundBtn').addEventListener('click', toggleSound);
 $('fcThemeBtn').addEventListener('click', function(){
   $('themeBtn').click();
 });
