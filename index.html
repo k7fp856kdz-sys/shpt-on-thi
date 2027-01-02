@@ -847,9 +847,10 @@ body.flash-focus #flashView {
       <div class="fc-drawer-row">
         <select id="fcTopicSelect" aria-label="Chọn bài học"></select>
         <div class="fc-pills">
-          <button type="button" class="chip on" data-fc-filter="todo">Chưa học</button>
+          <button type="button" class="chip on" data-fc-filter="todo">Cần học</button>
+          <button type="button" class="chip" data-fc-filter="due">🔔 Đến hạn</button>
           <button type="button" class="chip" data-fc-filter="all">Tất cả</button>
-          <button type="button" class="chip" data-fc-filter="known">Đã biết ✓</button>
+          <button type="button" class="chip" data-fc-filter="known">Đã học ✓</button>
         </div>
         <div class="spacer"></div>
         <button type="button" id="fcResetBtn" class="btn sm">↺ Làm mới thẻ</button>
@@ -3167,17 +3168,64 @@ function syncFcControls(){
   if ($('fcUndoBtn')) $('fcUndoBtn').disabled = !fcState.undoStack.length;
 }
 
+var SRS_DAYS = [1, 3, 6]; // Lần 1: +1 ngày, Lần 2: +3 ngày, Lần 3: +6 ngày, Lần 4+: Thuộc hẳn
+function getFlashEntry(qid){
+  ensureStudy();
+  var raw = store.study.flash[qid];
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    if (raw === 'known') return {st:'known', level:1, nextAt: Date.now() + 86400000};
+    return {st:'learning', level:0, nextAt: 0};
+  }
+  return raw;
+}
+function isFlashLearned(entry){
+  return !!(entry && entry.st === 'known');
+}
+function isFlashDue(entry, now){
+  return !!(entry && entry.st === 'known' && (entry.level || 0) < 4 && entry.nextAt > 0 && now >= entry.nextAt);
+}
+
 function buildFlashQueue(doShuffle){
   ensureStudy();
+  var now = Date.now();
   var base = getFiltered();
-  var fl = store.study.flash || {};
-  var ids = base.filter(function(q){
-    var st = fl[q.id];
-    if (fcState.filter === 'known') return st === 'known';
-    if (fcState.filter === 'todo') return st !== 'known';
-    return true;
-  }).map(function(q){ return q.id; });
-  fcState.queue = doShuffle ? shuffle(ids) : ids;
+  var ids = [];
+  if (fcState.filter === 'due') {
+    ids = base.filter(function(q){ return isFlashDue(getFlashEntry(q.id), now); }).map(function(q){ return q.id; });
+    if (doShuffle) ids = shuffle(ids);
+  } else if (fcState.filter === 'known') {
+    ids = base.filter(function(q){ return isFlashLearned(getFlashEntry(q.id)); }).map(function(q){ return q.id; });
+    if (doShuffle) ids = shuffle(ids);
+  } else if (fcState.filter === 'all') {
+    ids = base.map(function(q){ return q.id; });
+    if (doShuffle) ids = shuffle(ids);
+  } else {
+    // 'todo' (Cần học): xen kẽ thông minh 1 thẻ đến hạn ôn : 2 thẻ mới để không bao giờ bị dồn ứ
+    var dueIds = [];
+    var freshIds = [];
+    base.forEach(function(q){
+      var e = getFlashEntry(q.id);
+      if (isFlashDue(e, now)) dueIds.push(q.id);
+      else if (!isFlashLearned(e)) freshIds.push(q.id);
+    });
+    if (doShuffle) {
+      dueIds = shuffle(dueIds);
+      freshIds = shuffle(freshIds);
+    } else {
+      dueIds.sort(function(a, b){
+        var ea = getFlashEntry(a), eb = getFlashEntry(b);
+        return (ea ? ea.nextAt : 0) - (eb ? eb.nextAt : 0);
+      });
+    }
+    var di = 0, fi = 0;
+    while (di < dueIds.length || fi < freshIds.length) {
+      if (di < dueIds.length) ids.push(dueIds[di++]);
+      if (fi < freshIds.length) ids.push(freshIds[fi++]);
+      if (fi < freshIds.length) ids.push(freshIds[fi++]);
+    }
+  }
+  fcState.queue = ids;
   fcState.repeatSet = {};
   fcState.idx = 0;
   fcState.flipped = false;
@@ -3193,23 +3241,31 @@ function renderFlashView(rebuild){
     if (rebuild) buildFlashQueue(false);
   }
 
+  var now = Date.now();
   var base = getFiltered();
-  var fl = store.study.flash || {};
-  var nKnown = 0, nLearn = 0, nNew = 0;
+  var nLearned = 0, nDue = 0, nMastered = 0, nLearn = 0, nNew = 0;
   base.forEach(function(q){
-    if (fl[q.id] === 'known') nKnown++;
-    else if (fl[q.id] === 'learning') nLearn++;
-    else nNew++;
+    var e = getFlashEntry(q.id);
+    if (isFlashLearned(e)) {
+      nLearned++;
+      if ((e.level || 0) >= 4) nMastered++;
+      else if (isFlashDue(e, now)) nDue++;
+    } else if (e && e.st === 'learning') {
+      nLearn++;
+    } else {
+      nNew++;
+    }
   });
 
-  var pctKnown = base.length ? Math.round(nKnown / base.length * 100) : 0;
+  var pctKnown = base.length ? Math.round(nLearned / base.length * 100) : 0;
   if ($('fcPbarFill')) $('fcPbarFill').style.width = pctKnown + '%';
 
   var stats = $('fcStats');
   if (stats) {
     stats.textContent = '';
-    stats.appendChild(el('span', null, 'Nguồn lọc: ' + base.length + ' thẻ (' + pctKnown + '% đã thuộc)'));
-    stats.appendChild(el('span', 'fc-stat-ok', '✅ Đã biết: ' + nKnown));
+    stats.appendChild(el('span', null, 'Đã học: ' + nLearned + '/' + base.length + ' (' + pctKnown + '%)'));
+    if (nDue > 0) stats.appendChild(el('span', 'fc-stat-learn', '🔔 Đến hạn: ' + nDue));
+    if (nMastered > 0) stats.appendChild(el('span', 'fc-stat-ok', '🏆 Thuộc hẳn: ' + nMastered));
     stats.appendChild(el('span', 'fc-stat-learn', '🟠 Chưa học: ' + nLearn));
     stats.appendChild(el('span', null, '⬜ Chưa xem: ' + nNew));
   }
@@ -3224,10 +3280,12 @@ function renderFlashView(rebuild){
   var meta = $('fcMeta');
   if (meta) {
     meta.textContent = '';
-    var posTxt = poolIds.length ? ((Math.min(fcState.idx, poolIds.length - 1) + 1) + '/' + poolIds.length) : '0/0';
-    meta.appendChild(el('strong', null, posTxt));
-    var sessTxt = ' · Phiên: ✅' + fcState.sessKnown + ' · 🟠' + fcState.sessLearn;
-    meta.appendChild(document.createTextNode(sessTxt));
+    meta.appendChild(document.createTextNode('Đã học '));
+    meta.appendChild(el('strong', null, nLearned + '/' + base.length));
+    if (nDue > 0) {
+      meta.appendChild(document.createTextNode(' · '));
+      meta.appendChild(el('span', 'fc-stat-learn', '🔔' + nDue));
+    }
   }
 
   var stage = $('fcStage');
@@ -3237,7 +3295,10 @@ function renderFlashView(rebuild){
     var empty = el('div', 'panel');
     empty.style.width = '100%';
     empty.style.textAlign = 'center';
-    empty.appendChild(el('h3', null, fcState.filter === 'todo' ? '🎉 Bạn đã đánh dấu ĐÃ BIẾT hết bộ thẻ này!' : 'Không có thẻ nào khớp bộ lọc hiện tại.'));
+    var msgTitle = fcState.filter === 'due'
+      ? '✨ Không có thẻ nào đến hạn ôn lúc này!'
+      : (fcState.filter === 'todo' ? '🎉 Bạn đã học hết bộ thẻ này rồi!' : 'Không có thẻ nào khớp bộ lọc hiện tại.');
+    empty.appendChild(el('h3', null, msgTitle));
     empty.appendChild(el('p', 'muted', 'Bấm "⚙️ Lọc" ở góc trên để chuyển sang "Tất cả", chọn bài khác hoặc bấm "↺ Làm mới thẻ".'));
     stage.appendChild(empty);
     return;
@@ -3246,7 +3307,7 @@ function renderFlashView(rebuild){
   if (fcState.idx >= poolIds.length) fcState.idx = 0;
   if (fcState.idx < 0) fcState.idx = poolIds.length - 1;
   var q = QMAP[poolIds[fcState.idx]];
-  var curSt = fl[q.id];
+  var curEntry = getFlashEntry(q.id);
   var fp = store.study.fcPrefs;
   var hideOptsFront = !!fp.activeRecall && !fcState.flipped;
 
@@ -3265,9 +3326,18 @@ function renderFlashView(rebuild){
   hd.appendChild(el('span', 'qid', '#' + q.id));
   if (TOPIC[q.bai]) hd.appendChild(el('span', 'tag', TOPIC[q.bai].short));
   if (fcState.repeatSet[q.id]) hd.appendChild(el('span', 'tag trap', '🔁 Nhồi lặp'));
-  if (curSt === 'known') hd.appendChild(el('span', 'tag', '✅ Đã biết'));
-  else if (curSt === 'learning') hd.appendChild(el('span', 'tag warn', '🟠 Chưa học'));
-  else hd.appendChild(el('span', 'tag', '⬜ Chưa xem'));
+  if (isFlashDue(curEntry, now)) {
+    hd.appendChild(el('span', 'tag warn', '🔔 Đến hạn ôn (Lần ' + ((curEntry.level || 1) + 1) + ')'));
+  } else if (curEntry && curEntry.st === 'known' && (curEntry.level || 0) >= 4) {
+    hd.appendChild(el('span', 'tag', '🏆 Thuộc hẳn'));
+  } else if (curEntry && curEntry.st === 'known') {
+    var daysLeft = Math.max(1, Math.ceil((curEntry.nextAt - now) / 86400000));
+    hd.appendChild(el('span', 'tag', '✅ Đã biết · ôn sau ' + daysLeft + 'n'));
+  } else if (curEntry && curEntry.st === 'learning') {
+    hd.appendChild(el('span', 'tag warn', '🟠 Chưa học'));
+  } else {
+    hd.appendChild(el('span', 'tag', '⬜ Chưa xem'));
+  }
   card.appendChild(hd);
 
   var body = el('div', 'fc-card-body');
@@ -3423,10 +3493,11 @@ function commitFlashSwipe(dir){
     ensureStudy();
     var fp = store.study.fcPrefs;
     // Save snapshot for Undo
+    var prevRaw = store.study.flash[qid];
     fcState.undoStack.push({
       qid: qid,
       dir: dir,
-      prevFlash: store.study.flash[qid],
+      prevFlash: prevRaw !== undefined ? JSON.parse(JSON.stringify(prevRaw)) : undefined,
       prevWrong: store.wrong[qid] ? JSON.parse(JSON.stringify(store.wrong[qid])) : null,
       prevQueue: fcState.queue.slice(),
       prevIdx: curIdx,
@@ -3437,20 +3508,30 @@ function commitFlashSwipe(dir){
     if (fcState.undoStack.length > 30) fcState.undoStack.shift();
 
     if (dir === 'right') {
-      store.study.flash[qid] = 'known';
+      var prevEntry = getFlashEntry(qid);
+      var prevLvl = (prevEntry && prevEntry.st === 'known') ? (prevEntry.level || 1) : 0;
+      var nextLvl = Math.min(4, prevLvl + 1);
+      var nextAt = 0;
+      var toastMsg = '🏆 Thuộc hẳn #' + qid + '!';
+      if (nextLvl <= SRS_DAYS.length) {
+        var waitDays = SRS_DAYS[nextLvl - 1];
+        nextAt = Date.now() + waitDays * 86400000;
+        toastMsg = '✅ Đã biết #' + qid + ' · Ôn lại sau ' + waitDays + ' ngày';
+      }
+      store.study.flash[qid] = {st:'known', level:nextLvl, nextAt:nextAt};
       delete fcState.repeatSet[qid];
       fcState.sessKnown++;
       logStudyActivity(1);
       save();
-      if (fcState.filter === 'todo') {
+      if (fcState.filter === 'todo' || fcState.filter === 'due') {
         fcState.queue = fcState.queue.filter(function(id, i){ return i !== curIdx && id !== qid; });
         fcState.idx = curIdx;
       } else {
         fcState.idx = curIdx + 1;
       }
-      showToast('✅ Đã biết: #' + qid);
+      showToast(toastMsg);
     } else if (dir === 'left') {
-      store.study.flash[qid] = 'learning';
+      store.study.flash[qid] = {st:'learning', level:0, nextAt:0};
       fcState.sessLearn++;
       if (fp.syncWrong) {
         var w = store.wrong[qid] || {count:0, active:true, last:0};
